@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import {
   ArrowLeftRight,
+  Dumbbell,
+  GraduationCap,
   CalendarDays,
   ChevronRight,
   FastForward,
@@ -10,25 +12,29 @@ import {
   Trophy,
   UsersRound,
 } from 'lucide-react'
-import { defenses, offenses, positions, swap, teams, tempos, type Plan } from '../game/league.ts'
+import { defenses, offenses, positions, swap, tempos, type Plan } from '../game/league.ts'
 import {
   finals,
-  fixtures,
+  schedule,
+  seasonLength,
+  nextSeason,
   nextPairs,
-  regular,
   stage,
   standings,
   type Career,
   type Result,
 } from '../game/season.ts'
-import { Emblem, TeamName, Scene } from './Common.tsx'
+import { Emblem, TeamName, Scene, useLeague } from './Common.tsx'
 
-const sections = ['经理中心', '球队阵容', '战术设置', '赛程赛果', '积分榜']
+import { Staff, Development, Situation, Archive, Profile } from './Club.tsx'
+import { Modal } from './Common.tsx'
+import { rating } from '../game/people.ts'
 function Roster({ c, update }: { c: Career; update: (p: Plan) => void }) {
+  const teams = useLeague()
   const [pick, setPick] = useState(-1)
   const [team, setTeam] = useState(c.team)
-  const own = team === c.team
-  const order = own ? c.plan.lineup : teams[team].plan.lineup
+  const own = team === c.team && c.hero < 0
+  const order = team === c.team ? c.plan.lineup : teams[team].plan.lineup
   return (
     <div className="card pad">
       <div className="between">
@@ -50,7 +56,7 @@ function Roster({ c, update }: { c: Career; update: (p: Plan) => void }) {
       </div>
       <p>
         {!own
-          ? '查看对手阵容'
+          ? '阵容只读 · 轮换由教练决定'
           : pick === -1
             ? '先选一名球员，再选另一名交换位置。错位进攻会影响命中率。'
             : '已选中 ' + teams[team].players[order[pick]].name + '，请选择交换对象或再次点击取消。'}
@@ -64,7 +70,7 @@ function Roster({ c, update }: { c: Career; update: (p: Plan) => void }) {
                 '球员',
                 '位置',
                 '年龄',
-                '综合',
+                '实战',
                 '内线',
                 '三分',
                 '传球',
@@ -112,7 +118,7 @@ function Roster({ c, update }: { c: Career; update: (p: Plan) => void }) {
                   </td>
                   <td>{p.pos}</td>
                   <td>{p.age}</td>
-                  <td className="lime">{p.overall}</td>
+                  <td className="lime">{rating(p, team === c.team ? c.plan : teams[team].plan, i)}</td>
                   <td>{p.inside}</td>
                   <td>{p.three}</td>
                   <td>{p.pass}</td>
@@ -125,6 +131,7 @@ function Roster({ c, update }: { c: Career; update: (p: Plan) => void }) {
           </tbody>
         </table>
       </div>
+      {team === c.team && <Situation c={c} />}
       <p>先发优先出场，替补按对应位置自动轮换。潜力为球探估计，S 为最高档。</p>
     </div>
   )
@@ -220,6 +227,8 @@ function Table({ c, short = false }: { c: Career; short?: boolean }) {
   )
 }
 function Calendar({ c, review }: { c: Career; review: (r: Result) => void }) {
+  const regular = seasonLength(c),
+    fixtures = schedule(c.league.length)
   const [own, setOwn] = useState(false)
   const upcoming = nextPairs(c)
   const next = c.rounds.length
@@ -240,7 +249,7 @@ function Calendar({ c, review }: { c: Career; review: (r: Result) => void }) {
           return (
             <section key={i} className="card pad">
               <div className="between">
-                <h3>{stage(i)}</h3>
+                <h3>{stage(i, regular)}</h3>
                 {i === next && <span className="lime">下一轮</span>}
               </div>
               {pairs.map(([a, b], j) => {
@@ -277,9 +286,23 @@ type Props = {
   update: (plan: Plan) => void
   play: (watch: boolean) => void
   review: (r: Result) => void
-  reset: () => void
+  save: (c: Career) => void
 }
-export function Office({ c, update, play, review, reset }: Props) {
+export function Office({ c, update, play, review, save }: Props) {
+  const [profile, open] = useState<number | null>(null)
+  const teams = c.league,
+    regular = seasonLength(c),
+    personal = c.hero >= 0
+  const sections = [
+    personal ? '生涯中心' : '经理中心',
+    '球队阵容',
+    '战术设置',
+    '赛程赛果',
+    '积分榜',
+    personal ? '个人训练' : '培养签约',
+    '教练组',
+  ]
+  const title = 'S' + String(c.season).padStart(2, '0')
   const [tab, setTab] = useState(0)
   const t = teams[c.team],
     r = c.rounds.length
@@ -296,16 +319,28 @@ export function Office({ c, update, play, review, reset }: Props) {
           <Emblem id={c.team} size={52} />
           <div>
             <h1>{t.name}</h1>
-            <p>{c.manager} · 主教练兼经理</p>
+            <p>
+              {c.manager} ·{' '}
+              {personal ? (c.plan.lineup.indexOf(c.hero) < 5 ? '先发球员' : '替补球员') : '球队经理'}
+            </p>
           </div>
         </div>
         <div className="season">
-          S01 <span>/</span> {pair ? stage(r) : '赛季结束'}
+          {title} <span>/</span> {pair ? stage(r, regular) : '赛季结束'}
         </div>
       </div>
       <nav>
         {sections.map((name, i) => {
-          const Icon = [House, UsersRound, SlidersHorizontal, CalendarDays, Trophy][i]
+          if (personal && (i === 2 || i === 6)) return null
+          const Icon = [
+            House,
+            UsersRound,
+            SlidersHorizontal,
+            CalendarDays,
+            Trophy,
+            Dumbbell,
+            GraduationCap,
+          ][i]
           return (
             <button key={name} aria-pressed={i === tab} onClick={() => setTab(i)}>
               <Icon size={17} />
@@ -314,7 +349,11 @@ export function Office({ c, update, play, review, reset }: Props) {
           )
         })}
       </nav>
-      {tab === 1 ? (
+      {tab === 5 ? (
+        <Development c={c} save={save} />
+      ) : tab === 6 ? (
+        <Staff c={c} save={save} />
+      ) : tab === 1 ? (
         <Roster c={c} update={update} />
       ) : tab === 2 ? (
         <Tactics plan={c.plan} update={update} />
@@ -330,7 +369,8 @@ export function Office({ c, update, play, review, reset }: Props) {
                 <Scene id={pair[0]} />
                 <div className="matchInfo">
                   <div className="eyebrow">
-                    {mine ? '下一场比赛' : '本队已出局 · 观战联盟'} / {teams[pair[0]].arena}
+                    {mine ? '下一场比赛' : r < regular ? '本轮轮空 · 观战联盟' : '本队已出局 · 观战联盟'}{' '}
+                    / {teams[pair[0]].arena}
                   </div>
                   <div className="versus">
                     {pair.map((id, i) => (
@@ -343,6 +383,21 @@ export function Office({ c, update, play, review, reset }: Props) {
                       </div>
                     ))}
                     <b>{r > regular ? wins[pair[0]] + ' - ' + wins[pair[1]] : 'VS'}</b>
+                  </div>
+                  <div className="pregame">
+                    {pair.map((id) => {
+                      const club = teams[id],
+                        plan = id === c.team ? c.plan : club.plan
+                      const star = plan.lineup
+                        .slice(0, 5)
+                        .map((i) => club.players[i])
+                        .sort((a, b) => b.overall - a.overall)[0]
+                      return (
+                        <span key={id}>
+                          {star.name} · {star.overall} OVR
+                        </span>
+                      )
+                    })}
                   </div>
                   <div className="actions">
                     <button className="primary" onClick={() => play(true)}>
@@ -359,7 +414,7 @@ export function Office({ c, update, play, review, reset }: Props) {
             ) : (
               <div className="card pad trophy">
                 <Trophy color="#ffd362" />
-                <p>YBA · S01 总冠军</p>
+                <p>YBA · {title} 总冠军</p>
                 <Emblem id={champion} size={80} />
                 <h1>{teams[champion].name}</h1>
                 <p>
@@ -368,30 +423,58 @@ export function Office({ c, update, play, review, reset }: Props) {
                     : '本队常规赛 ' + record.w + ' 胜 ' + record.l + ' 负'}{' '}
                   · 总决赛 2 : {wins.find((n, i) => n > 0 && i !== champion) ?? 0}
                 </p>
-                <button className="primary" onClick={reset}>
-                  创建新生涯
+                <p>进入下一季后保留战绩与荣誉，本季逐场回放将归档清空。</p>
+                <button className="primary" onClick={() => save(nextSeason(c))}>
+                  进入下一赛季
                 </button>
               </div>
             )}
-            <div className="card pad summary">
-              <div className="between">
-                <h2>本队方案</h2>
-                <button className="plain" onClick={() => setTab(2)}>
-                  战术设置 <ChevronRight size={15} />
-                </button>
+            {champion >= 0 && <Archive c={c} />}
+            {personal ? (
+              <div className="card pad">
+                <Profile c={c} id={c.hero} save={save} />
               </div>
-              <p>
-                {offenses[c.plan.offense]}　/　{defenses[c.plan.defense]}　/　{tempos[c.plan.tempo]}
-              </p>
-              <button className="plain starters" onClick={() => setTab(1)}>
-                {c.plan.lineup.slice(0, 5).map((id, i) => (
-                  <span key={i}>
-                    <small>{positions[i]}</small>
-                    {t.players[id].name}
-                  </span>
-                ))}
-              </button>
-            </div>
+            ) : (
+              <div className="card pad summary">
+                <div className="between">
+                  <h2>本队方案</h2>
+                  <button className="plain" onClick={() => setTab(2)}>
+                    战术设置 <ChevronRight size={15} />
+                  </button>
+                </div>
+                <p>
+                  {offenses[c.plan.offense]}　/　{defenses[c.plan.defense]}　/　{tempos[c.plan.tempo]}
+                </p>
+                <button className="plain starters" onClick={() => setTab(1)}>
+                  {c.plan.lineup.slice(0, 5).map((id, i) => (
+                    <span key={i}>
+                      <small>{positions[i]}</small>
+                      {t.players[id].name}
+                    </span>
+                  ))}
+                </button>
+                <Situation c={c} />
+                <button className="plain lime" onClick={() => open(c.plan.lineup[0])}>
+                  查看球员档案
+                </button>
+                {profile !== null && (
+                  <Modal title="球员档案" close={() => open(null)}>
+                    <select
+                      value={profile}
+                      aria-label="球员档案"
+                      onChange={(e) => open(+e.target.value)}
+                    >
+                      {t.players.map((p, i) => (
+                        <option value={i} key={i}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                    <Profile id={profile} c={c} save={save} />
+                  </Modal>
+                )}
+              </div>
+            )}
             {last && (
               <div className="card pad">
                 <h2>上轮赛果</h2>
@@ -406,7 +489,17 @@ export function Office({ c, update, play, review, reset }: Props) {
               </div>
             )}
           </section>
-          <Table c={c} short />
+          <section>
+            {c.news.length > 0 && (
+              <div className="card pad">
+                <h2>球队动态</h2>
+                {c.news.slice(0, 3).map((n, i) => (
+                  <p key={i}>{n}</p>
+                ))}
+              </div>
+            )}
+            <Table c={c} short />
+          </section>
         </div>
       )}
     </>

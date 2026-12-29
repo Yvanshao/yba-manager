@@ -10,6 +10,47 @@ export function random(seed: number) {
   }
 }
 
+export const skills = ['inside', 'three', 'pass', 'def', 'reb'] as const
+export type Skill = (typeof skills)[number]
+export const labels = ['终结', '三分', '组织', '防守', '篮板']
+export const styles = ['突破手', '神射手', '组织核心', '防守尖兵', '篮板手']
+export type Player = Record<Skill, number> & {
+  uid: string
+  name: string
+  pos: (typeof positions)[number]
+  age: number
+  number: number
+  overall: number
+  potential: string
+  height: number
+  weight: number
+  skin: number
+  hair: number
+  salary: number
+  mood: number
+  style: number
+  persona: number
+}
+export type Team = {
+  id: number
+  name: string
+  en: string
+  style: string
+  arena: string
+  color: string
+  shade: string
+  badge: number
+  kit: number
+  players: Player[]
+  plan: Plan
+  ratings: number[]
+  overall: number
+}
+export const clamp = (n: number, low = 35, high = 99) => Math.max(low, Math.min(high, n))
+export function best(p: Record<Skill, number>) {
+  const a = skills.map((k) => p[k])
+  return a.indexOf(Math.max(...a))
+}
 const clubs = [
   [
     '霓港闪电',
@@ -125,7 +166,7 @@ const role = [
   [9, -10, -6, 4, 10],
 ]
 const numbers = [7, 11, 23, 34, 55, 3, 9, 14, 21, 32]
-export const teams = clubs.map(
+export const teams: Team[] = clubs.map(
   ([name, en, style, color, shade, arena, names, offense, defense, tempo, bias], id) => {
     const rng = random(4512 + id * 101)
     const players = names.split(' ').map((name, i) => {
@@ -151,6 +192,15 @@ export const teams = clubs.map(
         reb,
         overall,
         potential,
+        uid: 'y' + id + '-' + i,
+        height: 183 + pos * 6 + ((i + id) % 5),
+        weight: 78 + pos * 7 + id,
+        hair: i % 3,
+        skin: (i + id) % 4,
+        mood: 60,
+        salary: Math.max(3, overall - 66),
+        persona: (id + i) % 3,
+        style: best({ inside, three, pass, def, reb }),
       }
     })
     const avg = (
@@ -165,6 +215,8 @@ export const teams = clubs.map(
     const plan: Plan = { lineup: players.map((_, i) => i), offense, defense, tempo }
     return {
       id,
+      badge: id,
+      kit: id % 3,
       name,
       en,
       style,
@@ -178,8 +230,6 @@ export const teams = clubs.map(
     }
   },
 )
-export type Team = (typeof teams)[number]
-export type Player = Team['players'][number]
 export function swap(plan: Plan, a: number, b: number): Plan {
   const lineup = [...plan.lineup]
   ;[lineup[a], lineup[b]] = [lineup[b], lineup[a]]

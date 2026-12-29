@@ -15,7 +15,7 @@ export function badge(c: CanvasRenderingContext2D, t: Team) {
     f()
     c.restore()
   }
-  switch (t.id) {
+  switch (t.badge) {
     case 0:
       p(b, 18, 2, 31, 2, 22, 13, 32, 13, 8, 35, 14, 22, 4, 22)
       p(a, 17, 1, 30, 1, 19, 14, 29, 14, 8, 34, 16, 19, 5, 19)

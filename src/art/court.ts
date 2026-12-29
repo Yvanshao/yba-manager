@@ -1,21 +1,24 @@
-import { teams, random } from '../game/league.ts'
-import type { Event, Pair } from '../game/match.ts'
+import { random, type Team } from '../game/league.ts'
+import type { Event, Input } from '../game/match.ts'
 import { brush } from './pixel.ts'
-
-export function court(c: CanvasRenderingContext2D, clubs: Pair, e: Event, progress: number) {
-  const { rect: r, line: l, circle: o } = brush(c),
+import { badge } from './badges.ts'
+const mix = (x: number, y: number, t: number) => x + (y - x) * t
+function smooth(x: number) {
+  const f = Math.min(1, Math.max(0, x))
+  return f * f * (3 - 2 * f)
+}
+const wood = new WeakMap<Team, HTMLCanvasElement>()
+function flooring(team: Team) {
+  const cached = wood.get(team)
+  if (cached) return cached
+  const canvas = document.createElement('canvas')
+  canvas.width = 360
+  canvas.height = 206
+  const c = canvas.getContext('2d')!,
+    { rect: r } = brush(c),
     rng = random(54)
-  const dark = '#171527',
-    white = '#fff2cb'
-  r('#171c31', 0, 0, 360, 206)
-  for (let j = 0; j < 3; j++)
-    for (let x = 2; x < 360; x += 8) {
-      const y = 2 + j * 7
-      r(['#cf805a', '#784533', '#ffbd84'][Math.floor(rng() * 3)], x, y, 4, 4)
-      r(rng() > 0.5 ? teams[clubs[j % 2]].shade : '#454065', x - 1, y + 4, 6, 3)
-    }
-  r('#252040', 0, 23, 360, 10)
-  for (let x = 0; x < 360; x += 12) r(teams[clubs[x < 180 ? 0 : 1]].color, x, 25, 10, 2)
+  const dark = '#15132a',
+    white = '#fff5d6'
   r('#df995a', 0, 33, 360, 173)
   for (let y = 33; y < 206; y += 4) {
     for (let x = -rng() * 32; x < 360; x += 32)
@@ -33,16 +36,19 @@ export function court(c: CanvasRenderingContext2D, clubs: Pair, e: Event, progre
     for (let n = start; n <= end; n += 0.009) r(white, x + rad * Math.cos(n), y + rad * Math.sin(n))
   }
   ring(180, 119, 24)
-  c.fillStyle = '#a75a39'
-  c.font = 'bold 13px monospace'
-  c.fillText('YBA', 169, 123)
+  const logo = document.createElement('canvas')
+  logo.width = logo.height = 36
+  badge(logo.getContext('2d')!, team)
+  c.globalAlpha = 0.84
+  c.drawImage(logo, 162, 101)
+  c.globalAlpha = 1
   for (const side of [0, 1]) {
     c.save()
     if (side) {
       c.translate(360, 0)
       c.scale(-1, 1)
     }
-    r('#994d38', 11, 94, 59, 50)
+    r(team.shade, 11, 94, 59, 50)
     r(white, 11, 94, 60, 1)
     r(white, 11, 144, 60, 1)
     r(white, 70, 94, 1, 50)
@@ -57,94 +63,254 @@ export function court(c: CanvasRenderingContext2D, clubs: Pair, e: Event, progre
     r('#f04725', 14, 96, 15, 3)
     c.restore()
   }
-  const poses = [
-    [121, 119],
-    [88, 60],
-    [89, 179],
-    [54, 79],
-    [47, 148],
-  ]
-  const moves: { x: number; y: number; s: number; id: number }[] = []
-  const t = Math.min(1, progress * 1.7)
-  const lane = (e.lane - 0.5) * 1.8
+
+  wood.set(team, canvas)
+  return canvas
+}
+function location(e: Event, s: number, i: number) {
+  const id = e.units[s][i],
+    offense = s === e.side
+  const active = id === (offense ? e.shooter : e.guard)
+  const lane = (e.lane - 0.5) * 1.9
+  let [x, y] = [
+    [129, 119],
+    [90, 58],
+    [87, 174],
+    [58, 79],
+    [52, 152],
+  ][i]
+  if (active) {
+    const radius = e.value === 3 ? 84 : e.finish === '扣篮' ? 10 : 23
+    x = 22 + Math.cos(lane) * radius
+    y = 119 + Math.sin(lane) * radius
+  } else if (e.screen >= 0 && offense && id === e.screen) {
+    x = 92
+    y = 116 + lane * 46
+  } else {
+    y += Math.sin(e.lane * 6 + i) * 10
+    x += Math.cos(e.lane * 8 + i) * 10
+  }
+  if (!offense) {
+    x = Math.max(14, x - 13)
+    y += 8
+  }
+  if (e.side === 0) x = 360 - x
+  return { x, y }
+}
+export function court(
+  c: CanvasRenderingContext2D,
+  input: Input,
+  e: Event,
+  t: number,
+  teams: Team[],
+  previous?: Event,
+) {
+  const { rect: r, line: l, circle: o } = brush(c),
+    rng = random(54)
+  const { clubs } = input,
+    home = teams[clubs[0]],
+    away = teams[clubs[1]]
+  const rosters = input.rosters ?? [home.players, away.players],
+    dark = '#141530',
+    white = '#fff8db'
+  const scored = e.action === 'score' && t >= 0.82
+  const crowd = scored && e.side === 0
+  r('#11132a', 0, 0, 360, 240)
+  for (let j = 0; j < 4; j++)
+    for (let i = 0; i < 45; i++) {
+      const x = i * 8 + (j % 2) * 3,
+        y = 3 + j * 6 + Math.round((crowd ? 3 : 1) * Math.sin(t * 16 + i * 2 + j))
+      const tone = ['#d4845b', '#93533e', '#ffc396'][Math.floor(rng() * 3)]
+      r(tone, x, y, 4, 4)
+      r(dark, x, y, 4, 1)
+      r(rng() > 0.5 ? home.color : '#65538e', x - 1, y + 4, 6, 4)
+      if (crowd) {
+        r(tone, x - 2, y - 1, 1, 6)
+        r(tone, x + 5, y - 2, 1, 6)
+      }
+    }
+  r(home.shade, 0, 26, 360, 7)
+  for (let x = 0; x < 360; x += 8) r(home.color, x + t * 8, 28, 5, 2)
+  r(dark, 123, 3, 114, 27)
+  r(home.color, 123, 3, 114)
+  r('#060918', 126, 6, 108, 20)
+  c.font = 'bold 10px monospace'
+  c.textAlign = 'center'
+  c.fillStyle = scored ? home.color : white
+  const score = t >= 0.82 ? e.score : (previous?.score ?? [0, 0])
+  c.fillText(
+    scored
+      ? '★  +' + e.value + '  ★'
+      : score[0] + '   ' + (e.q > 4 ? 'OT' : 'Q' + e.q) + '   ' + score[1],
+    180,
+    19,
+  )
+  c.drawImage(flooring(home), 0, 0)
+  for (const side of [0, 1]) {
+    const team = teams[clubs[side]]
+    r(team.shade, side * 180, 206, 180, 4)
+    let j = 0
+    rosters[side].forEach((p, id) => {
+      if (e.units[side].includes(id)) return
+      const x = side === 0 ? 28 + j * 19 : 330 - j * 19,
+        y = 220 + (scored && side === e.side ? Math.round(Math.sin(t * 48 + j) * 4) : 0)
+      r('#a86847', x, y, 6, 6)
+      r(dark, x, y - 2, 6, 3)
+      r(team.color, x - 2, y + 6, 10, 9)
+      if (scored && side === e.side) {
+        l('#d2885b', x - 6, y - 3, x - 3, y + 7, 2)
+        l('#d2885b', x + 11, y - 3, x + 8, y + 7, 2)
+      }
+      c.fillStyle = dark
+      c.font = 'bold 7px monospace'
+      c.fillText(String(p.number), x + 3, y + 13)
+      j++
+    })
+  }
+  // A home mascot dances between the benches.
+  c.save()
+  c.translate(180, 224 + Math.round(Math.sin(t * 13) * 3))
+  o(home.shade, 0, 0, 10)
+  o(home.color, 0, -1, 8)
+  r(home.color, -9, -11, 5, 5)
+  r(home.color, 5, -11, 5, 5)
+  r(dark, -5, -4, 3, 4)
+  r(dark, 3, -4, 3, 4)
+  r(white, -3, 3, 7, 2)
+  const charm = input.mascot ?? home.id % 5
+  if (charm === 0) r('#ff5b86', -8, -5, 16, 2)
+  if (charm === 1) {
+    r('#ceeaff', -10, -7, 20, 4)
+    r('#ceeaff', -2, -10, 4, 5)
+  }
+  if (charm === 2) {
+    l('#ff782c', -5, -8, 0, -16, 3)
+    l('#ffda62', 0, -16, 4, -9, 3)
+  }
+  if (charm === 3) {
+    o(white, -6, -9, 3)
+    o(white, 6, -9, 3)
+  }
+  if (charm === 4) {
+    r('#a4feff', -12, -3, 4, 8)
+    r('#a4feff', 8, -3, 4, 8)
+  }
+  l(home.shade, -8, 3, -15, -4 + Math.sin(t * 16) * 5, 3)
+  l(home.shade, 7, 3, 14, -4 + Math.sin(t * 16) * 5, 3)
+  c.restore()
   const hoop = e.side === 0 ? 338 : 22
+  const moves: { x: number; y: number; s: number; id: number; jump: number }[] = []
   for (const [s, unit] of e.units.entries())
     unit.forEach((id, i) => {
-      const offense = s === e.side
-      let [x, y] = poses[i]
-      const shooting = unit[i] === (offense ? e.shooter : e.guard)
-      if (shooting) {
-        const radius = e.value === 3 ? 83 : 29
-        x = 22 + Math.cos(lane) * radius
-        y = 119 + Math.sin(lane) * radius
-      }
-      if (!offense) {
-        x -= 13
-        y += 7
-      }
-      x += (1 - t) * (offense ? 86 : 57)
-      y += Math.sin(t * 3 + i) * 4
-      if (e.side === 0) x = 360 - x
-      moves.push({ x, y, s, id })
+      const point = location(e, s, i)
+      const prior = previous
+        ? location(previous, s, i)
+        : { x: 180 + (s ? 1 : -1) * (10 + i * 8), y: 55 + i * 30 }
+      const attack = s === e.side,
+        shooter = attack && id === e.shooter,
+        guard = !attack && id === e.guard
+      const rebounder = s === (e.retained ? e.side : 1 - e.side) && id === e.rebound
+      const move = smooth(t / (shooter ? 0.57 : 0.62))
+      const run = Math.sin(move * Math.PI)
+      const x =
+        mix(prior.x, point.x, move) +
+        run * (Math.sin(i * 3 + t * 5) * 9 + (s ? 1 : -1) * (i % 2 ? 15 : 23))
+      const y = mix(prior.y, point.y, move) + run * Math.cos(i * 4 + s * 3) * 13
+      const leap =
+        (shooter || guard) && e.action !== 'steal'
+          ? Math.sin(Math.PI * smooth((t - 0.46) / 0.32)) *
+            (shooter && e.finish === '扣篮' ? 16 : guard && e.action === 'block' ? 13 : 8)
+          : 0
+      moves.push({
+        x,
+        y,
+        s,
+        id,
+        jump: leap + (rebounder ? Math.sin(Math.PI * smooth((t - 0.83) / 0.17)) * 6 : 0),
+      })
     })
   moves.sort((a, b) => a.y - b.y)
-  for (const { x, y, s, id } of moves) {
+  for (const { x, y, s, id, jump } of moves) {
     const team = teams[clubs[s]],
-      skin = ['#c57446', '#ffbc88', '#8a4834'][id % 3]
-    const jump =
-      id === e.shooter && s === e.side && e.action !== 'steal'
-        ? Math.max(0, Math.sin((progress - 0.46) * 9)) * 5
-        : 0
-    const step = progress < 0.6 ? Math.round(Math.sin(progress * 30)) : 0
+      player = rosters[s][id],
+      skin = ['#efaa71', '#d78251', '#9d563a', '#713824'][player.skin]
+    const shooter = id === e.shooter && e.side === s,
+      guard = id === e.guard && e.side !== s
+    const direction = s === 0 ? 1 : -1
+    const gait = Math.round(Math.sin(t * 32 + id) * Math.max(0, 1 - t * 1.5) * 4)
+    const uniform = s === 0 ? team.color : white
     c.save()
     c.translate(Math.round(x), Math.round(y))
-    r('#ad673f', -6, 0, 13, 2)
+    r('#ae6848', -7, 0, 15, 2)
     c.translate(0, -Math.round(jump))
-    r(dark, -4, -7, 3, 7)
-    r(dark, 2, -7, 3, 7)
-    r('#fff9e4', -5 - step, -2, 5, 2)
-    r('#fff9e4', 1 + step, -2, 5, 2)
-    r(dark, -5, -15, 11, 10)
-    r(s === 0 ? team.color : white, -4, -14, 9, 7)
-    r(team.shade, -4, -8, 9, 2)
-    if (s === 1) {
-      r(team.color, -4, -14, 1, 7)
-      r(team.color, 4, -14, 1, 7)
+    for (const side of [-1, 1]) {
+      const step = gait * side
+      l(skin, side * 3, -7, side * 3 + step, -3, 2)
+      r(dark, side * 3 + step - 1, -2, 4, 2)
+      r(white, side * 3 + step - 1, -3, 4, 1)
+      const arm = jump > 1 ? -22 : guard ? -14 : shooter ? -10 : -8 + step
+      l(dark, side * 5, -14, side * (guard ? 9 : 6), arm, 3)
+      l(skin, side * 5, -14, side * (guard ? 9 : 6), arm, 2)
     }
-    r(skin, -6, -14, 2, 6)
-    r(skin, 5, -14, 2, 6)
+    r(dark, -5, -15, 11, 10)
+    r(uniform, -4, -14, 9, 7)
+    r(team.shade, -4, -8, 9, 2)
+    if (team.kit === 1) r(team.shade, -4, -14, 9, 1)
+    if (team.kit === 2) {
+      r(team.shade, -4, -14, 1, 7)
+      r(team.shade, 4, -14, 1, 7)
+    }
     r(dark, -4, -22, 9, 8)
     r(skin, -3, -20, 7, 6)
-    r(dark, -4, -22, 9, 3)
-    r(dark, e.side === s ? 1 : -2, -18, 1, 2)
+    r(dark, -4, -22, 9, player.hair === 2 ? 1 : 3)
+    if (player.hair === 1) {
+      o(dark, -3, -22, 2)
+      o(dark, 1, -23, 3)
+      o(dark, 4, -22, 2)
+    }
+    r(dark, direction * 2, -18, 1, 2)
     c.font = 'bold 6px monospace'
     c.fillStyle = dark
-    const num = String(team.players[id].number)
-    c.fillText(num, num.length === 2 ? -3 : -1, -8)
-    if (id === e.shooter && s === e.side) {
-      r(dark, -3, -28, 7, 2)
-      r('#d6ff58', -2, -28, 5, 2)
-      r('#d6ff58', -1, -26, 3, 2)
+    c.fillText(String(player.number), 1, -8)
+    if (shooter) {
+      r(dark, -3, -30, 7, 3)
+      r('#d6ff58', -2, -30, 5, 2)
+      r('#d6ff58', -1, -28, 3, 2)
     }
     c.restore()
   }
   const find = (s: number, id: number) => moves.find((m) => m.s === s && m.id === id)!
-  const shooter = find(e.side, e.shooter)
-  const from = e.passer >= 0 ? find(e.side, e.passer) : shooter
+  const shooter = find(e.side, e.shooter),
+    from = e.passer >= 0 ? find(e.side, e.passer) : shooter
   const strip = e.action === 'steal' || e.action === 'block'
-  const target = strip ? find(1 - e.side, e.guard) : { x: hoop, y: 108 }
-  const pass = Math.min(1, progress * 2.8),
-    flight = Math.min(1, Math.max(0, (progress - 0.55) * 2.9))
-  const mix = (x: number, y: number, f: number) => x * (1 - f) + y * f
-  let x = mix(mix(from.x, shooter.x, pass), target.x, flight)
+  const guard = find(1 - e.side, e.guard)
+  const target = strip
+    ? { x: guard.x, y: guard.y - guard.jump - (e.action === 'block' ? 21 : 10) }
+    : { x: hoop, y: 96 }
+  const pass = smooth((t - 0.24) / 0.19),
+    flight = smooth((t - 0.6) / 0.22)
+  const bounce = t < 0.24 || (t > 0.43 && t < 0.54) ? Math.abs(Math.sin(t * 43)) * 9 : 0
+  let x = mix(mix(from.x, shooter.x, pass) + (e.side ? -6 : 6), target.x, flight)
   let y =
-    mix(mix(from.y, shooter.y, pass), target.y, flight) -
-    12 -
-    Math.sin(Math.PI * flight) * (strip ? 6 : 43)
-  if (e.rebound >= 0 && progress > 0.89) {
-    const reb = find(e.retained ? e.side : 1 - e.side, e.rebound)
-    x = mix(x, reb.x, (progress - 0.89) / 0.11)
-    y = mix(y, reb.y - 11, (progress - 0.89) / 0.11)
+    mix(
+      mix(from.y, shooter.y, pass) - 12 - shooter.jump + bounce - 8 * smooth((t - 0.53) / 0.07),
+      target.y,
+      flight,
+    ) -
+    Math.sin(Math.PI * flight) * (strip ? 3 : e.value === 3 ? 41 : e.finish === '扣篮' ? 5 : 18)
+  if (e.rebound >= 0 && t > 0.82) {
+    const reb = find(e.retained ? e.side : 1 - e.side, e.rebound),
+      u = smooth((t - 0.82) / 0.18)
+    x = mix(x, reb.x, u)
+    y = mix(y, reb.y - 15, u) - Math.sin(u * Math.PI) * 13
+  }
+  if (scored) {
+    y += smooth((t - 0.82) / 0.18) * 23
+    for (let j = 0; j < 5; j++)
+      l(white, hoop - 6 + j * 3, 98, hoop - 4 + j * 2 + Math.sin(t * 56) * 2, 109)
+    c.fillStyle = white
+    c.font = 'bold 12px monospace'
+    c.fillText('+' + e.value, hoop, 73 - 40 * (t - 0.82))
   }
   o(dark, x, y, 4)
   o('#ff7626', x, y, 3)

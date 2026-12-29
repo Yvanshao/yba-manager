@@ -1,7 +1,26 @@
 import { random, teams, type Plan, type Player } from './league.ts'
 export type Side = 0 | 1
 export type Pair = [number, number]
-export type Input = { clubs: Pair; plans: [Plan, Plan]; seed: number }
+import type { Boost } from './people.ts'
+export type Order = {
+  at: number
+  side: Side
+  plan?: Plan
+  manual?: boolean
+  actor?: number
+  choice?: 'drive' | 'dish' | 'shoot'
+}
+export type Input = {
+  clubs: Pair
+  plans: [Plan, Plan]
+  seed: number
+  rosters?: Player[][]
+  boosts?: Boost[]
+  orders?: Order[]
+  cameo?: number
+  mascot?: number
+}
+
 export type Event = {
   q: number
   clock: number
@@ -16,6 +35,10 @@ export type Event = {
   score: Pair
   lane: number
   retained: boolean
+  finish: '扣篮' | '突破上篮' | '三分远投'
+  screen: number
+  call?: Order['choice']
+  sub?: string
 }
 const stat = () => ({
   pts: 0,
@@ -37,9 +60,13 @@ function rotation(plan: Plan, q: number, remaining: number) {
     return q <= 4 && remaining > restStart && remaining <= restStart + 165 ? plan.lineup[i + 5] : starter
   })
 }
-export function simulate({ clubs, plans, seed }: Input) {
+export function simulate(input: Input) {
+  const { clubs, seed, orders = [], boosts } = input
+  const plans = [...input.plans]
+  const manual = [-1, -1]
+  let pending: Order | undefined
   const rng = random(seed)
-  const rosters = clubs.map((id) => teams[id].players)
+  const rosters = input.rosters ?? clubs.map((id) => teams[id].players)
   const box = rosters.map((team) => team.map(stat))
   const score: Pair = [0, 0],
     events: Event[] = [],
@@ -56,9 +83,19 @@ export function simulate({ clubs, plans, seed }: Input) {
     const first = side
     while (clock > 0) {
       const other = side === 0 ? 1 : 0
+      for (const order of orders)
+        if (order.at === events.length) {
+          if (order.plan) plans[order.side] = order.plan
+          if (order.manual) manual[order.side] = q
+          if (order.choice) pending = order
+        }
       const attack = plans[side],
         defense = plans[other]
       const units: [number[], number[]] = [rotation(plans[0], q, clock), rotation(plans[1], q, clock)]
+      for (const s of [0, 1]) {
+        if (manual[s] === q) units[s] = plans[s].lineup.slice(0, 5)
+        if (input.cameo === s && q === 4 && clock <= 360 && clock > 294) units[s][0] = 10
+      }
       const a = units[side],
         d = units[other]
       const players = rosters[side],
@@ -71,13 +108,34 @@ export function simulate({ clubs, plans, seed }: Input) {
       const duration = Math.min(clock, 12 + Math.floor(rng() * 10) - pace * 3)
       units.forEach((ids, s) => ids.forEach((i) => (box[s][i].seconds += duration)))
       clock -= duration
-      const value = rng() < [0.36, 0.64, 0.16][attack.offense] ? 3 : 2
+      const call =
+        pending?.side === side && pending.actor !== undefined && a.includes(pending.actor)
+          ? pending
+          : undefined
+      if (call) pending = undefined
+      const value =
+        call?.choice === 'shoot'
+          ? 3
+          : call?.choice === 'drive'
+            ? 2
+            : rng() < [0.36, 0.64, 0.16][attack.offense]
+              ? 3
+              : 2
       const skill = value === 3 ? 'three' : 'inside'
-      const shooter = select(a, (i) => Math.pow(players[i][skill] / 80, 5))
-      const passer = select(
-        a.filter((i) => i !== shooter),
-        (i) => players[i].pass ** 3,
-      )
+      const shooter =
+        call && call.choice !== 'dish'
+          ? call.actor!
+          : select(
+              a.filter((i) => i !== call?.actor),
+              (i) => Math.pow(players[i][skill] / 80, 5),
+            )
+      const passer =
+        call?.choice === 'dish'
+          ? call.actor!
+          : select(
+              a.filter((i) => i !== shooter),
+              (i) => players[i].pass ** 3,
+            )
       const guard = d[a.indexOf(shooter)]
       const player = players[shooter],
         defender = opponents[guard]
@@ -97,8 +155,21 @@ export function simulate({ clubs, plans, seed }: Input) {
         score: [0, 0],
         lane: rng(),
         retained: false,
+        finish: value === 3 ? '三分远投' : '突破上篮',
+        screen: -1,
+        call: call?.choice,
       }
-      const outOfPosition = player.pos !== players[a.indexOf(shooter)].pos
+      if (value === 2 && player.inside >= 77 && event.lane > 0.62) event.finish = '扣篮'
+      if (event.lane < 0.35) event.screen = a.find((i) => i !== shooter && i !== passer) ?? -1
+      if (
+        units.some((unit) => unit.includes(10)) &&
+        !events.at(-1)?.units.some((unit) => unit.includes(10))
+      ) {
+        event.sub = rosters[input.cameo!][10].name + ' 临危登场！末节后卫抽筋，紧急调整轮换。'
+      }
+      const outOfPosition =
+        player.pos !==
+        (boosts ? ['PG', 'SG', 'SF', 'PF', 'C'][a.indexOf(shooter)] : players[a.indexOf(shooter)].pos)
       if (rng() < 0.115 + (pressure - playmaking) * 0.002 + pace * 0.009) {
         event.action = 'steal'
         line.tov++
@@ -113,7 +184,17 @@ export function simulate({ clubs, plans, seed }: Input) {
           (playmaking - 77) * 0.0025 -
           (defender.def - 80) * 0.0035 -
           (pressure - 80) * 0.002
+        const fatigue = boosts
+          ? (Math.max(0, line.seconds - 800) / 900) * (1 - boosts[side].fitness * 0.65) * 0.019
+          : 0
+        const system = boosts
+          ? boosts[side].attack -
+            boosts[other].defense -
+            fatigue +
+            (call?.choice === 'dish' ? (players[passer].pass - 70) * 0.0015 : 0)
+          : 0
         const chance =
+          system +
           (value === 3 ? 0.37 : 0.565) +
           quality +
           coverage +
@@ -129,13 +210,16 @@ export function simulate({ clubs, plans, seed }: Input) {
           line.fg++
           if (value === 3) line.tpm++
           if (rng() < 0.64 + (players[passer].pass - 78) * 0.006) box[side][passer].ast++
-          else event.passer = -1
+          else if (!call || call.choice !== 'dish') event.passer = -1
+          else box[side][passer].ast++
         } else {
           if (roll > 1 - ((value === 2 ? 0.062 : 0.016) * defender.def) / 80) {
             event.action = 'block'
             stop.blk++
           }
-          const margin = a.reduce((n, i, k) => n + players[i].reb - opponents[d[k]].reb, 0) / 5
+          const margin =
+            (boosts ? boosts[side].reb - boosts[other].reb : 0) +
+            a.reduce((n, i, k) => n + players[i].reb - opponents[d[k]].reb, 0) / 5
           event.retained = rng() < 0.22 + margin * 0.006
           const rebound = event.retained
             ? select(a, (i) => players[i].reb ** 5)
@@ -154,14 +238,21 @@ export function simulate({ clubs, plans, seed }: Input) {
   return { events, score, box, periods }
 }
 export type Match = ReturnType<typeof simulate>
-export function describe(e: Event, clubs: Pair) {
-  const attack = teams[clubs[e.side]].players,
-    def = teams[clubs[1 - e.side]].players
+export function describe(e: Event, clubs: Pair, rosters?: Player[][]) {
+  const attack = rosters?.[e.side] ?? teams[clubs[e.side]].players,
+    def = rosters?.[1 - e.side] ?? teams[clubs[1 - e.side]].players
   const name = attack[e.shooter].name
-  const shot = e.value === 3 ? '三分远投' : '突破上篮'
+  const shot = e.finish
   if (e.action === 'steal') return def[e.guard].name + ' 抢断了 ' + name + ' 的运球'
   if (e.action === 'score')
-    return (e.passer >= 0 ? attack[e.passer].name + ' 助攻，' : '') + name + ' ' + shot + '命中！'
+    return (
+      (e.screen >= 0 ? attack[e.screen].name + ' 掩护，' : '') +
+      (e.passer >= 0 ? attack[e.passer].name + ' 助攻，' : '') +
+      name +
+      ' ' +
+      shot +
+      (shot === '扣篮' ? '得手！' : '命中！')
+    )
   return (
     name +
     ' ' +
