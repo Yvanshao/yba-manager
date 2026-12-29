@@ -19,6 +19,7 @@ export type Input = {
   orders?: Order[]
   cameo?: number
   mascot?: number
+  role?: { actor: number; side: number; extra: number }
 }
 
 export type Event = {
@@ -54,10 +55,12 @@ const stat = () => ({
   seconds: 0,
 })
 export type Stat = ReturnType<typeof stat>
-function rotation(plan: Plan, q: number, remaining: number) {
+function rotation(plan: Plan, q: number, remaining: number, role?: Input['role']) {
   return plan.lineup.slice(0, 5).map((starter, i) => {
     const restStart = 60 + ((i * 97 + q * 73) % 330)
-    return q <= 4 && remaining > restStart && remaining <= restStart + 165 ? plan.lineup[i + 5] : starter
+    const backup = plan.lineup[i + 5]
+    const rest = 165 + (role?.actor === starter ? -role.extra : role?.actor === backup ? role.extra : 0)
+    return q <= 4 && remaining > restStart && remaining <= restStart + rest ? backup : starter
   })
 }
 export function simulate(input: Input) {
@@ -91,7 +94,10 @@ export function simulate(input: Input) {
         }
       const attack = plans[side],
         defense = plans[other]
-      const units: [number[], number[]] = [rotation(plans[0], q, clock), rotation(plans[1], q, clock)]
+      const units: [number[], number[]] = [
+        rotation(plans[0], q, clock, input.role?.side === 0 ? input.role : undefined),
+        rotation(plans[1], q, clock, input.role?.side === 1 ? input.role : undefined),
+      ]
       for (const s of [0, 1]) {
         if (manual[s] === q) units[s] = plans[s].lineup.slice(0, 5)
         if (input.cameo === s && q === 4 && clock <= 360 && clock > 294) units[s][0] = 10
@@ -127,7 +133,9 @@ export function simulate(input: Input) {
           ? call.actor!
           : select(
               a.filter((i) => i !== call?.actor),
-              (i) => Math.pow(players[i][skill] / 80, 5),
+              (i) =>
+                Math.pow(players[i][skill] / 80, 5) *
+                (input.role?.side === side && input.role.actor === i ? 1 + input.role.extra * 0.004 : 1),
             )
       const passer =
         call?.choice === 'dish'
@@ -193,8 +201,13 @@ export function simulate(input: Input) {
             fatigue +
             (call?.choice === 'dish' ? (players[passer].pass - 70) * 0.0015 : 0)
           : 0
+        const signature =
+          (player.signature === (value === 3 ? 1 : 0) ? 0.013 : 0) +
+          (players[passer]?.signature === 2 ? 0.009 : 0) -
+          (defender.signature === 3 ? 0.012 : 0)
         const chance =
           system +
+          signature +
           (value === 3 ? 0.37 : 0.565) +
           quality +
           coverage +
@@ -222,8 +235,8 @@ export function simulate(input: Input) {
             a.reduce((n, i, k) => n + players[i].reb - opponents[d[k]].reb, 0) / 5
           event.retained = rng() < 0.22 + margin * 0.006
           const rebound = event.retained
-            ? select(a, (i) => players[i].reb ** 5)
-            : select(d, (i) => opponents[i].reb ** 5)
+            ? select(a, (i) => (players[i].reb + (players[i].signature === 4 ? 3 : 0)) ** 5)
+            : select(d, (i) => (opponents[i].reb + (opponents[i].signature === 4 ? 3 : 0)) ** 5)
           box[event.retained ? side : other][rebound].reb++
           event.rebound = rebound
         }

@@ -1,3 +1,6 @@
+import { PlayerFacts } from './Facts.tsx'
+import { Report } from './Recruit.tsx'
+import { trainingLimit } from '../game/life.ts'
 import { useState } from 'react'
 import { skills, labels, positions, styles, offenses, type Player } from '../game/league.ts'
 import {
@@ -68,7 +71,7 @@ export function Profile({ c, id, save }: Manage & { id: number }) {
   const a = skills.map((k) => p[k]),
     [index, pick] = useState<number>(0)
   return (
-    <div className="profileData">
+    <div className="profileData" key={p.uid}>
       <div className="between">
         <div className="row">
           <Portrait p={p} color={c.league[c.team].color} />
@@ -99,30 +102,32 @@ export function Profile({ c, id, save }: Manage & { id: number }) {
         强项 {labels[a.indexOf(Math.max(...a))]} / 短板 {labels[a.indexOf(Math.min(...a))]} · 最佳位置{' '}
         {p.pos}
       </p>
+      <PlayerFacts p={p} />
       <h3>本季场均 · 含季后赛</h3>
       <Line s={c.totals[p.uid]} />
       <div className="between">
         <h3>专项训练</h3>
-        <small>每轮 1 次 · 全队共享</small>
+        <small>每轮 1 次 · 上限 {trainingLimit(c, id, index)}</small>
       </div>
       <div className="training">
         {a.map((n, i) => (
           <button key={i} aria-pressed={index === i} onClick={() => pick(i)}>
             {labels[i]}
-            <b>{n}</b>
+            <b key={n}>{n}</b>
+            <meter min="0" max="99" value={n} />
           </button>
         ))}
       </div>
       <button
         className="primary"
-        disabled={c.trained || a[index] >= 99 || !nextPairs(c).length}
+        disabled={c.trained || a[index] >= trainingLimit(c, id, index) || !nextPairs(c).length}
         onClick={() => save(train(c, id, index))}
       >
         {c.trained
-          ? '本轮训练完成'
+          ? '本轮训练已用'
           : !nextPairs(c).length
             ? '赛季结束'
-            : a[index] >= 99
+            : a[index] >= trainingLimit(c, id, index)
               ? '已达上限'
               : '训练' + labels[index] + ' · +1～2'}
       </button>
@@ -134,18 +139,43 @@ export function Archive({ c }: { c: Career }) {
   const history = finals(c).champion >= 0 ? [...c.history, recap(c)] : c.history
   return (
     <section className="card pad">
-      <h2>生涯荣誉 · {history.filter((h) => h.champion === c.league[c.team].name).length} 冠</h2>
+      <h2>
+        生涯荣誉 · {history.filter((h) => h.champion === (h.club ?? c.league[c.team].name)).length} 冠
+      </h2>
       {!history.length && <p>完成首个赛季后记录冠军、战绩及个人荣誉。</p>}
       {history
         .slice()
         .reverse()
         .map((h) => (
-          <div className="report" key={h.season}>
+          <div className="report awards" key={h.season}>
             <b>
               S{h.season}　{h.w} 胜 {h.l} 负
             </b>
             　冠军 {h.champion}
             <p className="lime">{h.award}</p>
+            {h.mvp && (
+              <p>
+                MVP {h.mvp} · 最佳新秀 {h.rookie ?? '空缺'}
+              </p>
+            )}
+            {!!h.moves?.length && (
+              <details>
+                <summary>人员变动</summary>
+                {h.moves.map((m, i) => (
+                  <p key={i}>{m}</p>
+                ))}
+              </details>
+            )}
+            {h.table && (
+              <details>
+                <summary>当季排名</summary>
+                {h.table.map((a, i) => (
+                  <p key={a.id}>
+                    {i + 1}　{c.league[a.id]?.name}　{a.w} 胜 {a.l} 负
+                  </p>
+                ))}
+              </details>
+            )}
             {h.personal && <Line s={h.personal} />}
           </div>
         ))}
@@ -156,8 +186,19 @@ export function Development({ c, save }: Manage) {
   const t = c.league[c.team],
     personal = c.hero >= 0
   const [id, set] = useState(personal ? c.hero : 0)
+  const [search, query] = useState('')
+  const [affordable, limit] = useState(false)
   const [offer, select] = useState<Player | null>(null)
   const p = t.players[id]
+  const available = c.pool
+    .filter(
+      (a) =>
+        !c.released?.includes(a.uid) &&
+        a.pos === p.pos &&
+        a.name.toLowerCase().includes(search.trim().toLowerCase()) &&
+        (!affordable || a.salary <= cap - payroll(t) + p.salary),
+    )
+    .sort((a, b) => b.overall - a.overall)
   return (
     <div className="office">
       <section className="card pad">
@@ -175,35 +216,49 @@ export function Development({ c, save }: Manage) {
         <Profile id={id} c={c} save={save} />
       </section>
       {personal ? (
-        <Archive c={c} />
+        <div>
+          <Report c={c} />
+          <Archive c={c} />
+        </div>
       ) : (
         <section className="card pad">
           <h2>自由球员市场</h2>
           <p>
             工资 {payroll(t)} / {cap} M · 可用 {cap - payroll(t)} M<br />
-            签下同位置球员将直接替换 {p.name}（{p.salary} M），原队员离队。
+            签下同位置球员将直接替换 {p.name}（{p.salary} M），原队员转入自由市场，本季不能回签。
           </p>
-          {c.pool.filter((a) => a.pos === p.pos).length === 0 && <p>本季该位置暂无可签人选。</p>}
-          {c.pool
-            .filter((a) => a.pos === p.pos)
-            .map((a) => {
-              const over = payroll(t) - p.salary + a.salary > cap && a.salary >= p.salary
-              return (
-                <div className="between report" key={a.uid}>
-                  <div>
-                    <b>
-                      {a.name} · {a.overall} OVR
-                    </b>
-                    <p>
-                      {a.age} 岁 · {styles[a.style]} · {a.salary} M
-                    </p>
-                  </div>
-                  <button className="secondary" disabled={over} onClick={() => select(a)}>
-                    {over ? '超预算' : '签约'}
-                  </button>
+          <label className="boss">
+            <input
+              type="search"
+              aria-label="自由球员姓名"
+              placeholder="按姓名查找"
+              value={search}
+              onChange={(e) => query(e.target.value)}
+            />
+          </label>
+          <label>
+            <input type="checkbox" checked={affordable} onChange={(e) => limit(e.target.checked)} />{' '}
+            只看预算内　·　{available.length} 名 {p.pos}
+          </label>
+          {!available.length && <p>该条件下暂无可签球员。可切换培养对象或清除筛选。</p>}
+          {available.map((a) => {
+            const over = payroll(t) - p.salary + a.salary > cap && a.salary >= p.salary
+            return (
+              <div className="between report" key={a.uid}>
+                <div>
+                  <b>
+                    {a.name} · {a.overall} OVR
+                  </b>
+                  <p>
+                    {a.age} 岁 · {styles[a.style]} · {a.salary} M × {a.years ?? 2} 季
+                  </p>
                 </div>
-              )
-            })}
+                <button className="secondary" disabled={over} onClick={() => select(a)}>
+                  {over ? '超预算' : '签约'}
+                </button>
+              </div>
+            )
+          })}
           {offer && (
             <Modal title="确认签约" close={() => select(null)}>
               <p>

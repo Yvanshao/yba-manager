@@ -24,6 +24,17 @@ function flooring(team: Team) {
     for (let x = -rng() * 32; x < 360; x += 32)
       r(['#e3a466', '#d89457', '#efb071'][Math.floor(rng() * 3)], x, y, 31, 3)
   }
+  // Club paint continues beyond the baselines, with a strip of parquet around the playing area.
+  r(team.shade, 0, 33, 360, 6)
+  r(team.shade, 0, 200, 360, 6)
+  r(team.shade, 0, 38, 9, 162)
+  r(team.shade, 351, 38, 9, 162)
+  for (let step = 0; step < 5; step++) {
+    r(team.color, 15 + 6 * step, 35, 3, 2)
+    r(team.color, 340 - 6 * step, 35, 3, 2)
+    r(team.color, 15 + 6 * step, 202, 3, 2)
+    r(team.color, 340 - 6 * step, 202, 3, 2)
+  }
   for (const [x, y, w, h] of [
     [10, 40, 340, 1],
     [10, 198, 340, 1],
@@ -36,6 +47,10 @@ function flooring(team: Team) {
     for (let n = start; n <= end; n += 0.009) r(white, x + rad * Math.cos(n), y + rad * Math.sin(n))
   }
   ring(180, 119, 24)
+  c.fillStyle = team.shade
+  c.font = 'italic bold 9px monospace'
+  c.textAlign = 'center'
+  c.fillText('YBA • ' + (team.code ?? 'S' + String(team.id + 1).padStart(2, '0')), 180, 157)
   const logo = document.createElement('canvas')
   logo.width = logo.height = 36
   badge(logo.getContext('2d')!, team)
@@ -52,6 +67,14 @@ function flooring(team: Team) {
     r(white, 11, 94, 60, 1)
     r(white, 11, 144, 60, 1)
     r(white, 70, 94, 1, 50)
+    c.globalAlpha = 0.16
+    r(team.color, 11, 96, 56, 47)
+    c.globalAlpha = 1
+    for (let marker = 0; marker < 4; marker++) {
+      r(white, 23 + marker * 10, 91, 2, 3)
+      r(white, 23 + marker * 10, 145, 2, 3)
+    }
+    ring(23, 119, 12, -Math.PI / 2, Math.PI / 2)
     ring(70, 119, 20)
     ring(23, 119, 70, -Math.PI / 2, Math.PI / 2)
     r(white, 11, 49, 12)
@@ -146,6 +169,9 @@ export function court(
     19,
   )
   c.drawImage(flooring(home), 0, 0)
+  const markers =
+    clubs.some((id) => teams[id].code) ||
+    rosters.some((unit) => unit.some((p) => p.uid.startsWith('nba')))
   for (const side of [0, 1]) {
     const team = teams[clubs[side]]
     r(team.shade, side * 180, 206, 180, 4)
@@ -154,6 +180,15 @@ export function court(
       if (e.units[side].includes(id)) return
       const x = side === 0 ? 28 + j * 19 : 330 - j * 19,
         y = 220 + (scored && side === e.side ? Math.round(Math.sin(t * 48 + j) * 4) : 0)
+      if (markers) {
+        r(team.shade, x - 5, y - 1, 16, 15)
+        r(team.color, x - 5, y - 1, 16, 2)
+        c.fillStyle = white
+        c.font = 'bold 8px monospace'
+        c.fillText(String(p.number), x + 3, y + 11)
+        j++
+        return
+      }
       r('#a86847', x, y, 6, 6)
       r(dark, x, y - 2, 6, 3)
       r(team.color, x - 2, y + 6, 10, 9)
@@ -203,9 +238,13 @@ export function court(
   for (const [s, unit] of e.units.entries())
     unit.forEach((id, i) => {
       const point = location(e, s, i)
-      const prior = previous
-        ? location(previous, s, i)
-        : { x: 180 + (s ? 1 : -1) * (10 + i * 8), y: 55 + i * 30 }
+      const former = previous?.units[s].indexOf(id) ?? -1
+      const prior =
+        previous && previous.q === e.q
+          ? former >= 0
+            ? location(previous, s, former)
+            : { x: s ? 275 : 85, y: 207 }
+          : { x: 180 + (s ? 1 : -1) * (10 + i * 8), y: 55 + i * 30 }
       const attack = s === e.side,
         shooter = attack && id === e.shooter,
         guard = !attack && id === e.guard
@@ -229,6 +268,25 @@ export function court(
         jump: leap + (rebounder ? Math.sin(Math.PI * smooth((t - 0.83) / 0.17)) * 6 : 0),
       })
     })
+  // Keep the tactical markers legible when screeners and defenders converge.
+  // Work only in render coordinates, never change the event or its outcome.
+  for (let pass = 0; pass < 3; pass++)
+    for (let i = 0; i < moves.length; i++)
+      for (let j = i + 1; j < moves.length; j++) {
+        const a = moves[i],
+          b = moves[j]
+        const dx = b.x - a.x,
+          dy = b.y - a.y
+        const distance = Math.hypot(dx, dy)
+        if (distance >= 21) continue
+        const offset = (21 - distance) / 2
+        const x = distance ? (offset * dx) / distance : offset
+        const y = distance ? (offset * dy) / distance : 0
+        a.x = Math.max(12, Math.min(348, a.x - x))
+        b.x = Math.max(12, Math.min(348, b.x + x))
+        a.y = Math.max(54, Math.min(205, a.y - y))
+        b.y = Math.max(54, Math.min(205, b.y + y))
+      }
   moves.sort((a, b) => a.y - b.y)
   for (const { x, y, s, id, jump } of moves) {
     const team = teams[clubs[s]],
@@ -243,6 +301,26 @@ export function court(
     c.translate(Math.round(x), Math.round(y))
     r('#ae6848', -7, 0, 15, 2)
     c.translate(0, -Math.round(jump))
+    if (markers) {
+      // Abstract tactical markers, independent of anyone's appearance.
+      o(dark, 0, -11, 10)
+      o(team.color, 0, -11, 9)
+      if (s === 1) o(dark, 0, -11, 7)
+      if (shooter) {
+        r(dark, -5, -29, 11, 4)
+        r('#d6ff58', -4, -28, 9, 2)
+        r('#d6ff58', -2, -26, 5, 2)
+      } else if (guard) {
+        r(dark, -5, -26, 11, 4)
+        r('#ff8247', -4, -25, 9, 2)
+      }
+      c.fillStyle = s === 0 ? dark : white
+      c.font = 'bold 9px monospace'
+      c.textAlign = 'center'
+      c.fillText(String(player.number), 0, -8)
+      c.restore()
+      continue
+    }
     for (const side of [-1, 1]) {
       const step = gait * side
       l(skin, side * 3, -7, side * 3 + step, -3, 2)
@@ -304,7 +382,14 @@ export function court(
     x = mix(x, reb.x, u)
     y = mix(y, reb.y - 15, u) - Math.sin(u * Math.PI) * 13
   }
-  if (scored) {
+  if (e.action === 'score' && t >= 0.82) {
+    const pop = smooth((t - 0.82) / 0.18)
+    for (let i = 0; i < 6; i++) {
+      const angle = (i * Math.PI) / 3
+      const dx = Math.cos(angle) * (11 + 10 * pop)
+      const dy = Math.sin(angle) * (11 + 10 * pop)
+      l(i % 2 === 0 ? white : '#fff578', hoop + dx, 96 + dy, hoop + dx * 1.2, 96 + dy * 1.2)
+    }
     y += smooth((t - 0.82) / 0.18) * 23
     for (let j = 0; j < 5; j++)
       l(white, hoop - 6 + j * 3, 98, hoop - 4 + j * 2 + Math.sin(t * 56) * 2, 109)

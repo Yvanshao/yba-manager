@@ -1,15 +1,30 @@
-import { useEffect, useRef, useState } from 'react'
-import { Pause, Play, SkipForward, ArrowLeft, RotateCcw } from 'lucide-react'
-import { useLeague } from './Common.tsx'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { Pause, Play, SkipForward, ArrowLeft, AudioLines } from 'lucide-react'
+import { Emblem, useLeague } from './Common.tsx'
 import { Timeout } from './Timeout.tsx'
-import type { Career } from '../game/season.ts'
+import { Results, moment, period, clock } from './Results.tsx'
+import { finals, type Career } from '../game/season.ts'
 import type { Input, Order, Side } from '../game/match.ts'
 import { describe, type Match, type Event } from '../game/match.ts'
 import { court } from '../art/court.ts'
-import { Emblem } from './Common.tsx'
-const period = (q: number) => (q > 4 ? 'OT' + (q - 4) : 'Q' + q)
-const clock = (n: number) =>
-  [Math.floor(n / 60), n % 60].map((v) => String(v).padStart(2, '0')).join(':')
+import './arena.css'
+
+function useReducedMotion() {
+  const [reduced, set] = useState(false)
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const update = () => set(media.matches || document.documentElement.dataset.motion === 'off')
+    update()
+    const observer = new MutationObserver(update)
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-motion'] })
+    media.addEventListener('change', update)
+    return () => {
+      observer.disconnect()
+      media.removeEventListener('change', update)
+    }
+  }, [])
+  return reduced
+}
 function Floor({
   input,
   previous,
@@ -17,6 +32,7 @@ function Floor({
   event,
   speed,
   advance,
+  reduced,
 }: {
   input: Input
   previous?: Event
@@ -24,6 +40,7 @@ function Floor({
   event: Event
   speed: number
   advance: () => void
+  reduced: boolean
 }) {
   const teams = useLeague()
   const ref = useRef<HTMLCanvasElement>(null)
@@ -35,19 +52,29 @@ function Floor({
     let last = performance.now(),
       frame = 0
     const draw = (now: number) => {
-      progress.current = Math.min(1, progress.current + (Math.max(0, now - last) * speed) / 2200)
+      const prior = progress.current
+      progress.current = Math.min(1, prior + (Math.max(0, now - last) * speed) / 2200)
       last = now
-      court(ref.current!.getContext('2d')!, input, event, progress.current, teams, previous)
-      if (progress.current >= 0.82) reveal()
-      if (progress.current >= 1) advance()
+      // In low motion mode keep the same clock and reveal time, with only two poses per play.
+      if (!reduced || !prior || (prior < 0.82 && progress.current >= 0.82)) {
+        court(
+          ref.current!.getContext('2d')!,
+          input,
+          event,
+          reduced ? (progress.current >= 0.82 ? 1 : 0.55) : progress.current,
+          teams,
+          previous,
+        )
+      }
+      if (prior < 0.82 && progress.current >= 0.82) reveal()
+      if (prior < 1 && progress.current >= 1) advance()
       else if (speed) frame = requestAnimationFrame(draw)
     }
     frame = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(frame)
-  }, [event, speed, input, previous, teams, advance, reveal])
+  }, [event, speed, reduced, input, previous, teams, advance, reveal])
   return <canvas ref={ref} width={360} height={240} aria-label="回合动画" />
 }
-
 type Props = {
   match: Match
   input: Input
@@ -62,6 +89,7 @@ export function MatchView({ match, input, career, order, live, done, close }: Pr
     teams = useLeague()
   const roster = input.rosters ?? clubs.map((id) => teams[id].players)
   const mySide = clubs.indexOf(career.team)
+  const reduced = useReducedMotion()
   const [timeout, setTimeoutOpen] = useState(false)
   const [sound, setSound] = useState(false)
   const audio = useRef<AudioContext | null>(null)
@@ -77,35 +105,45 @@ export function MatchView({ match, input, career, order, live, done, close }: Pr
     const timer = window.setTimeout(() => intermission(0), 1800)
     return () => clearTimeout(timer)
   }, [interval])
-  const { events, box, periods, score } = match
+  const { events, score } = match
   const [index, seek] = useState(live ? 0 : events.length)
+  const [clipNonce, restart] = useState(0)
+  const [clip, selectClip] = useState(false)
   const [speed, setSpeed] = useState(1)
   const [paused, pause] = useState(false)
-  const [side, setSide] = useState(0)
+  const [side, setSide] = useState(mySide < 0 ? 0 : mySide)
   const end = index === events.length
-  const victor = score[0] > score[1] ? 0 : 1
-  const top = box[victor]
-    .map((s, i) => ({ i, value: s.pts + s.reb + s.ast * 1.5 + 2 * (s.stl + s.blk) - s.tov }))
-    .sort((a, b) => b.value - a.value)[0].i
-  const star = box[victor][top]
-  const plays = events.filter(
-    (e) =>
-      e.call ||
-      e.sub ||
-      (e.q >= 4 && e.clock <= 90 && e.action === 'score' && Math.abs(e.score[0] - e.score[1]) <= 4),
-  )
   const current = events[index]
+  const previous = events[index - 1]
   const [resolved, resolve] = useState(-1)
   const settled = resolved === index && !interval
-  const shown = end ? score : settled ? current.score : (events[index - 1]?.score ?? [0, 0])
+  const shown = end ? score : settled ? current.score : (previous?.score ?? [0, 0])
+  const stamp = end
+    ? 'FINAL'
+    : interval
+      ? '节间休息'
+      : clock(
+          settled
+            ? current.clock
+            : previous?.q === current.q
+              ? previous.clock
+              : current.q > 4
+                ? 180
+                : 600,
+        )
   const available =
     career.hero < 0 ||
     !current ||
-    events
-      .slice(index + 1)
-      .some((e) => e.q === current.q && e.side === mySide && e.units[mySide].includes(career.hero))
+    (mySide >= 0 &&
+      events
+        .slice(index + 1)
+        .some((e) => e.q === current.q && e.side === mySide && e.units[mySide].includes(career.hero)))
   const used =
     career.hero >= 0 && input.orders?.some((o) => o.choice && events[o.at - 1]?.q === current?.q)
+  const title =
+    end &&
+    career.rounds.at(-1)?.[0]?.seed === input.seed &&
+    finals(career).champion === clubs[score[0] > score[1] ? 0 : 1]
   function effect() {
     const ctx = audio.current
     if (!ctx || !sound) return
@@ -120,205 +158,186 @@ export function MatchView({ match, input, career, order, live, done, close }: Pr
     wave.start()
     wave.stop(now + 0.17)
   }
+  const scroll = useRef(0)
+  function replay(n?: number) {
+    scroll.current = window.scrollY
+    pause(false)
+    selectClip(n !== undefined)
+    seek(n ?? 0)
+    window.scrollTo(0, 0)
+  }
   function jump(n: number) {
     resolve(-1)
+    intermission(0)
     if (n < 0 || n >= events.length) {
       seek(events.length)
-      done()
+      if (live) done()
+      else if (clip) requestAnimationFrame(() => window.scrollTo(0, scroll.current))
+      else window.scrollTo(0, 0)
+      selectClip(false)
     } else {
-      if (events[n].q !== current.q) intermission(current.q)
+      if (events[n].q !== current.q && !reduced) intermission(current.q)
       seek(n)
     }
   }
+  const count = index + Number(settled)
+  const lastPlay = events[count - 1]
   return (
-    <div className="matchPage">
-      <div className="between">
-        <h2>{end ? '比赛结果' : live ? '比赛直播' : '历史回放'}</h2>
+    <div className="matchPage broadcast">
+      <div className="between telecast">
+        <h2>{end ? '比赛结果' : live ? '比赛直播' : clip ? '单回合回放' : '历史回放'}</h2>
+        <span>
+          {teams[clubs[0]].arena}　/　S{career.season.toString().padStart(2, '0')}
+        </span>
         {!end && typeof AudioContext !== 'undefined' && (
           <button
             className="plain"
+            aria-pressed={sound}
             onClick={() => {
               if (!audio.current) audio.current = new AudioContext()
               void audio.current.resume()
               setSound(!sound)
             }}
           >
+            <AudioLines size={16} />
             {sound ? '音效开' : '音效关'}
           </button>
         )}
         {end ? (
           <button className="secondary" onClick={close}>
             <ArrowLeft size={16} />
-            返回经理中心
+            {career.hero >= 0 ? '返回生涯中心' : '返回经理中心'}
           </button>
         ) : (
           <button className="secondary" onClick={() => jump(-1)}>
             <SkipForward size={16} />
-            跳至终场
+            {clip ? '返回战报' : '跳至终场'}
           </button>
         )}
       </div>
-      <div className="card scoreboard">
+      <div className="scoreStrip">
         {clubs.map((id, i) => (
-          <div key={id}>
-            <Emblem id={id} size={54} />
-            <h2>{teams[id].name}</h2>
-            <b className={shown[i] > shown[1 - i] ? 'lime' : ''}>{shown[i]}</b>
+          <div key={id} style={{ '--club': teams[id].color } as CSSProperties}>
+            <Emblem id={id} size={52} />
+            <div>
+              <small>
+                {i ? '客场' : '主场'}　{teams[id].code}
+              </small>
+              <h2>{teams[id].name}</h2>
+            </div>
+            <b
+              key={shown[i]}
+              className={(shown[i] > shown[1 - i] ? 'lime ' : '') + (!end && shown[i] ? 'scorePop' : '')}
+            >
+              {shown[i]}
+            </b>
           </div>
         ))}
         <span>
-          {end ? '全场结束' : interval ? '节间休息' : period(current.q) + ' · ' + clock(current.clock)}
+          <small>{end ? '全场结束' : interval ? '暂停' : period(current.q)}</small>
+          {stamp}
         </span>
       </div>
       {end ? (
-        <div className="card pad">
-          <div className="winner">★　{teams[clubs[score[0] > score[1] ? 0 : 1]].name} 赢下比赛　★</div>
-          <p>
-            全场最佳　{roster[victor][top].name} · {star.pts} 分 / {star.reb} 篮板 / {star.ast} 助攻
-          </p>
-          {plays.length > 0 && (
-            <details>
-              <summary>关键回合与个人选择 · {plays.length}</summary>
-              {plays.map((e, i) => (
-                <p key={i}>
-                  {period(e.q)} {clock(e.clock)} · {e.call ? '★ ' : ''}
-                  {e.sub ?? describe(e, clubs, roster)}　{e.score.join(' - ')}
-                </p>
-              ))}
-            </details>
-          )}
-          {events.find((e) => e.sub)?.sub && <p className="lime">{events.find((e) => e.sub)?.sub}</p>}
-          <div className="between">
-            <h2>球员统计</h2>
-            <button
-              className="secondary"
-              onClick={() => {
-                pause(false)
-                seek(0)
-              }}
-            >
-              <RotateCcw size={16} />
-              回放比赛
-            </button>
-          </div>
-          <div className="scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>分节比分</th>
-                  {periods.map((_, i) => (
-                    <th key={i}>{period(i + 1)}</th>
-                  ))}
-                  <th>总分</th>
-                </tr>
-              </thead>
-              <tbody>
-                {clubs.map((id, i) => (
-                  <tr key={id}>
-                    <td>{teams[id].name}</td>
-                    {periods.map((v, j) => (
-                      <td key={j}>{v[i]}</td>
-                    ))}
-                    <td>{score[i]}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="actions">
-            {clubs.map((id, i) => (
-              <button
-                className="secondary"
-                key={id}
-                aria-pressed={side === i}
-                onClick={() => setSide(i)}
-              >
-                {teams[id].name}
-              </button>
-            ))}
-          </div>
-          <div className="scroll">
-            <table>
-              <thead>
-                <tr>
-                  {['球员', '时间', '得分', '篮板', '助攻', '抢断', '盖帽', '失误', '投篮', '三分'].map(
-                    (x) => (
-                      <th key={x}>{x}</th>
-                    ),
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {box[side].map((s, i) => (
-                  <tr key={i}>
-                    <td>{roster[side][i].name}</td>
-                    <td>{clock(s.seconds)}</td>
-                    <td className="lime">{s.pts}</td>
-                    <td>{s.reb}</td>
-                    <td>{s.ast}</td>
-                    <td>{s.stl}</td>
-                    <td>{s.blk}</td>
-                    <td>{s.tov}</td>
-                    <td>
-                      {s.fg}/{s.fga}
-                    </td>
-                    <td>
-                      {s.tpm}/{s.tpa}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <Results
+          match={match}
+          clubs={clubs}
+          roster={roster}
+          mySide={mySide}
+          hero={career.hero}
+          title={title}
+          replay={replay}
+          side={side}
+          setSide={setSide}
+        />
       ) : (
         <div className="live">
-          <section className="card">
+          <section className="courtPanel">
             <div className="arena">
               <Floor
+                key={clipNonce}
                 input={input}
-                previous={events[index - 1]}
+                previous={previous}
                 reveal={() => resolve(index)}
                 event={current}
-                speed={paused || timeout || interval ? 0 : speed}
+                reduced={reduced}
+                speed={paused || timeout || interval ? 0 : clip ? 1 : speed}
                 advance={() => {
                   effect()
-                  jump(index + 1)
+                  if (clip) pause(true)
+                  else jump(index + 1)
                 }}
               />
               {interval > 0 && (
-                <div className="showtime">
+                <button className="showtime" onClick={() => intermission(0)}>
                   <div>★　{teams[clubs[0]].arena}　★</div>
                   <div>
-                    {['◆', '◆', '◆', '◆', '◆'].map((_, i) => (
-                      <i style={{ animationDelay: i * 0.08 + 's' }} key={i} />
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <i key={i} style={{ animationDelay: i * 0.08 + 's' }} />
                     ))}
                   </div>
-                  Q{interval} · 节间表演
-                </div>
+                  {period(interval)} · 节间表演　 /　跳过
+                </button>
               )}
             </div>
+            <div className="ticker">
+              <b key={count}>{lastPlay ? moment(lastPlay) : '开球'}</b>
+              <span>
+                {lastPlay
+                  ? describe(lastPlay, clubs, roster)
+                  : teams[clubs[current.side]].name + ' 率先进攻'}
+              </span>
+            </div>
             <div className="controls">
-              <button className="secondary" onClick={() => pause(!paused)}>
-                {paused ? <Play size={16} /> : <Pause size={16} />}
-                {paused ? '继续' : '暂停'}
-              </button>
-              {[1, 3, 8].map((s) => (
+              {clip && settled && paused ? (
                 <button
                   className="secondary"
-                  aria-pressed={s === speed}
-                  key={s}
-                  onClick={() => setSpeed(s)}
+                  onClick={() => {
+                    resolve(-1)
+                    restart((n) => n + 1)
+                    pause(false)
+                  }}
                 >
-                  {s}×
+                  重看此球
                 </button>
-              ))}
-              <button
-                className="secondary"
-                onClick={() => jump(events.findIndex((e) => e.q > current.q))}
-              >
-                跳节
-              </button>
+              ) : (
+                <button className="secondary" onClick={() => pause(!paused)}>
+                  {paused ? <Play size={16} /> : <Pause size={16} />}
+                  {paused ? '继续' : '暂停'}
+                </button>
+              )}
+              {clip ? (
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    selectClip(false)
+                    if (settled && paused) jump(index + 1)
+                    pause(false)
+                  }}
+                >
+                  从这里继续回放
+                </button>
+              ) : (
+                <>
+                  {[1, 3, 8].map((s) => (
+                    <button
+                      className="secondary"
+                      aria-pressed={s === speed}
+                      key={s}
+                      onClick={() => setSpeed(s)}
+                    >
+                      {s}×
+                    </button>
+                  ))}
+                  <button
+                    className="secondary"
+                    disabled={!!interval}
+                    onClick={() => jump(events.findIndex((e) => e.q > current.q))}
+                  >
+                    跳节
+                  </button>
+                </>
+              )}
             </div>
             {live && mySide >= 0 && index < events.length - 1 && (
               <div className="call">
@@ -360,28 +379,36 @@ export function MatchView({ match, input, career, order, live, done, close }: Pr
               />
             )}
           </section>
-          <section className="card pad feed">
-            <h2>文字直播</h2>
+          <section className="liveWire">
+            <div className="between">
+              <h2>文字直播</h2>
+              <small>第 {index + 1} 回合</small>
+            </div>
             {!interval && !settled && (
-              <div className="lime">
+              <div className="onBall">
                 <small>
-                  {period(current.q)}　{teams[clubs[current.side]].name}
+                  {period(current.q)}　{teams[clubs[current.side]].name} 进攻
                 </small>
-                <div>{roster[current.side][current.shooter].name} 正在组织进攻…</div>
+                <div>
+                  #{roster[current.side][current.shooter].number}{' '}
+                  {roster[current.side][current.shooter].name} 寻找机会…
+                </div>
               </div>
             )}
             {!interval && current.sub && <p className="lime">{current.sub}</p>}
             {events
-              .slice(Math.max(0, index - 5), index + (settled ? 1 : 0))
+              .slice(Math.max(0, count - 5), count)
               .reverse()
               .map((e, i) => (
-                <div key={index - i}>
+                <div key={count - 1 - i} className="logRow">
                   <small style={{ color: teams[clubs[e.side]].color }}>
-                    {period(e.q)}　{clock(e.clock)}　{teams[clubs[e.side]].name}　{e.score.join(' - ')}
+                    {period(e.q)}　{clock(e.clock)}　
+                    {teams[clubs[e.side]].code ?? teams[clubs[e.side]].name}
+                    <b>{e.score.join(' – ')}</b>
                   </small>
                   <div>
                     {e.call ? '★ 个人选择 · ' : ''}
-                    {settled && !i && e.q >= 4 && e.clock < 120 && Math.abs(e.score[0] - e.score[1]) <= 5
+                    {e.q >= 4 && e.clock < 120 && Math.abs(e.score[0] - e.score[1]) <= 5
                       ? '关键时刻 · '
                       : ''}
                     {describe(e, clubs, roster)}

@@ -77,6 +77,12 @@ export function TeamName({ id }: { id: number }) {
 }
 
 export function Portrait({ p, color }: { p: import('../game/league.ts').Player; color: string }) {
+  if (p.uid.startsWith('nba'))
+    return (
+      <strong className="jersey" style={{ color }}>
+        #{p.number}
+      </strong>
+    )
   const skin = ['#efaa71', '#d78251', '#9d563a', '#713824'][p.skin]
   return (
     <svg

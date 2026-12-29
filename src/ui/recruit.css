@@ -1,0 +1,292 @@
+.recruit {
+  --rule: #394251;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.recruit .rSteps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 16px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.recruit .rSteps div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--muted);
+  padding: 7px 0 12px;
+}
+.recruit .rSteps b {
+  font: italic 800 28px/1 var(--sport);
+}
+.recruit .rSteps [aria-current] {
+  border-bottom: 3px solid var(--lime);
+  color: var(--lime);
+}
+.recruit .rGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(18px, 4cqw, 50px);
+  margin: 20px 0 28px;
+}
+.recruit .rSheet,
+.recruit.rStory {
+  background: var(--panel);
+  padding: clamp(16px, 3cqw, 26px);
+  border-top: 3px solid var(--stripe, var(--lime));
+  position: relative;
+}
+.recruit.rStory {
+  margin: 0 0 16px;
+  padding: 18px;
+}
+.recruit .rSheet::before {
+  content: '';
+  position: absolute;
+  right: 16px;
+  top: 0;
+  width: 42px;
+  height: 9px;
+  transform: skew(-27deg);
+  background: repeating-linear-gradient(90deg, var(--stripe, var(--lime)) 0 7px, transparent 7px 10px);
+}
+.recruit .rIdentity {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto 1fr auto;
+  gap: 14px;
+}
+.recruit .rIdentity strong {
+  font: italic 800 46px/0.9 var(--sport);
+  color: var(--lime);
+}
+.recruit .rIdentity small,
+.recruit .rList small {
+  display: block;
+  font-style: normal;
+  line-height: 1.6;
+}
+.recruit .rIdentity h2 {
+  font-size: clamp(18px, 3cqw, 28px);
+}
+.recruit .rRadar {
+  display: block;
+  width: min(100%, 300px);
+  color: var(--lime);
+  margin: 12px auto;
+}
+.recruit .rInputs,
+.recruit .rStats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+  margin: 14px 0;
+}
+.recruit label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  color: #bdc7d6;
+}
+.recruit label b {
+  float: right;
+  color: var(--lime);
+}
+.recruit input,
+.recruit select,
+.recruit textarea {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  font: inherit;
+  color: white;
+}
+.recruit input:not([type='range']),
+.recruit select,
+.recruit textarea {
+  border: 1px solid var(--rule);
+  background: #141922;
+  padding: 7px 10px;
+  border-radius: 3px;
+}
+.recruit textarea {
+  height: 94px;
+  margin: 0 0 12px;
+  white-space: pre-wrap;
+}
+.recruit input[type='range'] {
+  margin: 0;
+  height: 32px;
+}
+.recruit details {
+  border-top: 1px solid var(--rule);
+  padding: 12px 0;
+  font-size: 14px;
+}
+.recruit summary {
+  cursor: pointer;
+  line-height: 1.7;
+}
+.recruit summary:hover,
+.recruit .rMatch strong,
+.recruit a {
+  color: var(--lime);
+}
+.recruit .rMatch {
+  padding: 9px 0 3px;
+  margin-top: 8px;
+}
+.recruit .rAdjust {
+  display: grid;
+  align-items: center;
+  gap: 10px;
+  grid-template-columns: 38px 1fr 30px;
+  margin: 10px 0;
+}
+.recruit .rAdjust strong {
+  font: 600 24px var(--sport);
+  color: var(--lime);
+}
+.recruit .rStats > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: relative;
+  color: #bdc7d6;
+  font-size: 13px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.recruit .rStats i {
+  display: block;
+  position: absolute;
+  bottom: -1px;
+  height: 2px;
+  background: var(--lime);
+}
+.recruit .rStats b {
+  font: 600 22px var(--sport);
+  color: white;
+}
+.recruit .rList {
+  display: grid;
+  gap: 6px;
+}
+.recruit .rList button {
+  justify-content: start;
+  text-align: left;
+  width: 100%;
+  background: var(--panel);
+  padding: 12px;
+  gap: 14px;
+  border-left: 4px solid transparent;
+  border-radius: 0;
+}
+.recruit .rList button b {
+  font: 600 14px var(--sport);
+  margin-left: auto;
+}
+.recruit .rList button:hover {
+  background: #222937;
+}
+.recruit .rList button[aria-pressed='true'] {
+  color: var(--lime);
+  border-color: var(--lime);
+  background: #242f24;
+}
+.recruit .rOffers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(315px, 100%), 1fr));
+  gap: 16px;
+  margin: 18px 0;
+}
+.recruit .rDrill {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0;
+}
+.recruit .rDrill button {
+  flex: auto;
+  padding: 4px 8px;
+  font-size: 14px;
+}
+.recruit .rSign {
+  border-left: 3px solid var(--lime);
+  padding: 14px;
+  background: #10151d;
+  margin: 14px 0;
+}
+.recruit.rStory .rSign button {
+  margin: 8px 0 0;
+  width: 100%;
+  height: auto;
+  padding: 10px;
+  text-align: left;
+  justify-content: start;
+}
+.recruit .plain {
+  margin: 12px 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .recruit .rEnter,
+  .recruit .rSign,
+  .recruit .rSheet,
+  .recruit details[open] > p {
+    animation: rIn 0.24s ease-out both;
+  }
+  .recruit .rOffers article:nth-child(2) {
+    animation-delay: 0.045s;
+  }
+  .recruit .rOffers article:nth-child(3) {
+    animation-delay: 0.09s;
+  }
+  @keyframes rIn {
+    from {
+      opacity: 0.2;
+      transform: translateY(6px);
+    }
+  }
+}
+@container (max-width:720px) {
+  .recruit .rGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .recruit .rSteps div {
+    display: grid;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .recruit .rSteps b {
+    font-size: 21px;
+  }
+  .recruit .rList button {
+    gap: 8px;
+    font-size: 14px;
+    padding: 10px 8px;
+  }
+  .recruit .rList small,
+  .recruit .rIdentity small {
+    font-size: 12px;
+  }
+  .recruit .rIdentity {
+    gap: 9px;
+  }
+  .recruit .rIdentity strong {
+    font-size: 32px;
+  }
+  .recruit .rIdentity svg {
+    width: 48px;
+    height: 48px;
+  }
+  .recruit .rInputs {
+    gap: 10px;
+  }
+  .recruit input,
+  .recruit select,
+  .recruit textarea {
+    font-size: 16px;
+  }
+}

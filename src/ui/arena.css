@@ -1,0 +1,594 @@
+.broadcast {
+  --edge: #343a42;
+  --ink: #101419;
+  --paper: #181d23;
+  overflow-wrap: anywhere;
+}
+.broadcast .telecast {
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.broadcast .telecast h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.telecast h2:before {
+  content: '';
+  display: block;
+  background: var(--lime);
+  width: 7px;
+  height: 20px;
+  transform: skew(-13deg);
+  box-shadow:
+    4px 0 var(--ink),
+    7px 0 var(--lime);
+  margin-right: 7px;
+}
+.telecast span {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+.broadcast .telecast .secondary {
+  height: 38px;
+}
+.scoreStrip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(81px, 13vw, 148px) minmax(0, 1fr);
+  margin-bottom: 18px;
+  align-items: stretch;
+  background: var(--ink);
+}
+.scoreStrip > div {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 24px;
+  background: var(--paper);
+  border-left: 5px solid var(--club);
+  overflow: hidden;
+  isolation: isolate;
+}
+.scoreStrip > div::before,
+.victoryBanner::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 -12%;
+  width: 46%;
+  background: var(--club);
+  transform: skew(-22deg);
+  opacity: 0.09;
+  z-index: -1;
+}
+.scoreStrip > div:nth-child(2) {
+  grid-column: 3;
+  text-align: right;
+  flex-direction: row-reverse;
+  border-left: none;
+  border-right: 5px solid var(--club);
+}
+.scoreStrip > div:nth-child(2)::before {
+  inset: 0 -12% 0 auto;
+  transform: skew(22deg);
+}
+.scoreStrip > div > div {
+  min-width: 0;
+}
+.scoreStrip > div small {
+  display: block;
+  color: var(--club);
+  font: 600 14px var(--sport);
+  letter-spacing: 1px;
+  margin-bottom: 3px;
+}
+.scoreStrip h2 {
+  font-size: clamp(15px, 1.8vw, 22px);
+}
+.scoreStrip b {
+  font: italic 800 clamp(40px, 5.5vw, 66px)/1 var(--sport);
+  letter-spacing: -1px;
+  margin-left: auto;
+}
+.scoreStrip > div:nth-child(2) b {
+  margin: 0 auto 0 0;
+}
+.scoreStrip > span {
+  grid-area: 1/2;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  font: 600 29px/1 var(--sport);
+  letter-spacing: 1px;
+  font-variant-numeric: tabular-nums;
+}
+.scoreStrip > span small {
+  color: var(--muted);
+  font: 600 14px/1.6 var(--sport);
+  letter-spacing: 2px;
+}
+.broadcast .live {
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+  gap: 18px;
+}
+.broadcast .live > section,
+.gameDigest > section,
+.reportGrid > section {
+  min-width: 0;
+}
+.courtPanel {
+  background: var(--paper);
+  border-bottom: 1px solid var(--edge);
+}
+.broadcast .live .arena canvas {
+  width: 100%;
+  max-height: 55vh;
+  object-fit: contain;
+  background: #101221;
+}
+.broadcast .arena .showtime {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 8px;
+  gap: 0;
+}
+.broadcast .controls {
+  gap: 8px;
+}
+.broadcast .controls .secondary {
+  min-width: 44px;
+  height: 38px;
+  border-radius: 3px;
+  font-family: inherit;
+}
+.broadcast .controls .secondary:first-child,
+.broadcast .controls .secondary:last-child {
+  min-width: 84px;
+}
+.broadcast .call {
+  border-top: 1px solid var(--edge);
+  padding: 11px 8px;
+}
+.broadcast .call .primary {
+  flex-shrink: 0;
+}
+.ticker,
+.starLabel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ticker {
+  min-height: 49px;
+  padding: 5px 16px;
+}
+.ticker b {
+  flex-shrink: 0;
+  background: var(--lime);
+  color: #14220d;
+  padding: 4px 10px;
+  transform: skew(-9deg);
+}
+.liveWire {
+  background: var(--paper);
+  padding: 16px 20px;
+}
+.liveWire > .between,
+.cuts h2 {
+  border-bottom: 2px solid var(--edge);
+  padding: 2px 0 12px;
+}
+.logRow,
+.onBall,
+.highlightPlay {
+  padding: 12px 0;
+  line-height: 1.6;
+  font-size: 14px;
+  color: #b1bbc7;
+  border-bottom: 1px solid var(--edge);
+}
+.logRow small,
+.onBall small,
+.highlightPlay small {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 13px;
+  margin-bottom: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.logRow b,
+.highlightPlay b {
+  margin-left: auto;
+  color: #fff;
+}
+.onBall,
+.onBall small,
+.highlightPlay b {
+  color: var(--lime);
+}
+.logRow:nth-child(2),
+.logRow:nth-child(3) {
+  color: #f0f4f9;
+}
+.logRow:last-child,
+.highlightPlay:last-child {
+  border-bottom: 0;
+}
+.gameDigest,
+.reportGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr);
+  gap: 18px;
+  margin-bottom: 20px;
+}
+.victoryBanner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--paper);
+  border-left: 5px solid var(--club);
+  padding: 20px 25px;
+}
+.victoryBanner:before {
+  width: 77%;
+  opacity: 0.14;
+}
+.victoryBanner.crowned {
+  --club: #ffdb79 !important;
+}
+.starLabel {
+  display: inline-flex;
+  gap: 6px;
+  background: var(--club);
+  font-weight: 800;
+  color: var(--ink);
+  padding: 5px 10px;
+}
+.starNumber {
+  position: absolute;
+  right: 16px;
+  top: -16px;
+  z-index: -1;
+  font: italic 800 212px/1 var(--sport);
+  opacity: 0.115;
+  color: var(--club);
+  letter-spacing: -8px;
+}
+.victoryBanner small {
+  display: block;
+  margin: 16px 0 3px;
+  color: #c1cbd6;
+  letter-spacing: 1.6px;
+  font: 600 13px var(--sport);
+}
+.broadcast .victoryBanner h2 {
+  font: italic 800 clamp(26px, 3.3vw, 42px)/1.1 var(--sport);
+}
+.starLine {
+  display: flex;
+  gap: 24px;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.starLine strong {
+  font: 600 26px var(--sport);
+  color: white;
+  margin-right: 6px;
+}
+.victoryBanner p {
+  margin: 8px 0 0;
+  color: var(--club);
+  font-size: 13px;
+}
+.swing {
+  background: var(--paper);
+  padding: 18px 20px 12px;
+}
+.swing > .between:nth-child(2) {
+  margin: 14px 0 8px;
+}
+.swingTrack {
+  height: 86px;
+  position: relative;
+}
+.swingTrack svg,
+.swingTrack input {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+.swingTrack input {
+  cursor: ew-resize;
+  opacity: 0;
+  touch-action: pan-y;
+}
+.swingTrack:focus-within {
+  outline: 1px dashed var(--lime);
+}
+.seekPlay {
+  margin-top: 8px;
+  font-size: 13px;
+  color: white;
+  min-height: 36px;
+  width: 100%;
+  padding: 0;
+}
+.seekPlay span {
+  margin-left: auto;
+  color: var(--lime);
+}
+.reportGrid {
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  align-items: start;
+}
+.statLedger,
+.cuts {
+  background: var(--paper);
+  padding: 18px;
+}
+.statLedger .scroll {
+  margin-top: 10px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.statLedger .scroll table {
+  min-width: 100%;
+}
+.statLedger td,
+.statLedger th {
+  padding: 10px 7px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.statLedger td:first-child,
+.statLedger th:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--paper);
+  max-width: 158px;
+  min-width: 110px;
+  white-space: normal;
+  overflow-wrap: normal;
+  text-align: left;
+}
+.statLedger .highlight td:first-child {
+  color: var(--lime);
+}
+.broadcast .statLedger .actions {
+  margin-top: 18px;
+}
+.statLedger .actions .secondary {
+  white-space: normal;
+  padding: 6px 8px;
+  min-height: 42px;
+  height: auto;
+}
+.highlightPlay {
+  display: block;
+  text-align: left;
+  width: 100%;
+  font-weight: 400;
+  white-space: normal;
+}
+.highlightPlay:hover,
+.seekPlay:hover {
+  color: white;
+  background: #242a32;
+}
+.highlightPlay svg,
+.seekPlay svg {
+  color: var(--lime);
+}
+@keyframes countUp {
+  from {
+    transform: translateY(7px) scale(1.1);
+    color: white;
+  }
+}
+@keyframes entryLine {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='off']) .broadcast .scorePop {
+    animation: countUp 0.28s ease-out;
+  }
+  html:not([data-motion='off']) .broadcast :is(.ticker b, .victoryBanner, .swing, .logRow) {
+    animation: entryLine 0.2s ease-out;
+  }
+}
+html[data-motion='off'] .broadcast .showtime i {
+  animation: none;
+}
+@media (max-width: 950px) {
+  .scoreStrip > div {
+    gap: 9px;
+    padding: 12px;
+  }
+  .scoreStrip > div canvas {
+    max-width: 40px;
+  }
+  .gameDigest,
+  .reportGrid,
+  .broadcast .live {
+    gap: 12px;
+  }
+  .liveWire {
+    padding: 14px;
+  }
+  .statLedger,
+  .cuts {
+    padding: 12px;
+  }
+}
+@media (max-width: 800px) {
+  .broadcast .live,
+  .reportGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .telecast span {
+    display: none;
+  }
+  .telecast h2 {
+    margin-right: auto;
+  }
+  .scoreStrip > div {
+    padding: 10px;
+  }
+  .scoreStrip > div canvas {
+    max-width: 35px;
+  }
+  .gameDigest {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .starLine {
+    gap: 14px;
+  }
+  .swing,
+  .victoryBanner {
+    padding: 14px;
+  }
+}
+@media (max-width: 640px) {
+  .broadcast .telecast {
+    gap: 7px;
+    margin-bottom: 10px;
+  }
+  .broadcast .telecast .plain {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .broadcast .telecast .secondary {
+    font-size: 12px;
+    height: 36px;
+  }
+  .scoreStrip {
+    margin-bottom: 10px;
+    grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr);
+  }
+  .scoreStrip > div,
+  .scoreStrip > div:nth-child(2) {
+    display: grid;
+    grid-template-columns: 32px 1fr;
+    align-content: center;
+    gap: 0 5px;
+    padding: 8px 6px;
+    border-width: 3px;
+    text-align: center;
+  }
+  .scoreStrip > div:nth-child(2) {
+    grid-template-columns: 1fr 32px;
+  }
+  .scoreStrip > div canvas {
+    grid-area: 1/1;
+    max-width: 32px;
+    margin: auto;
+  }
+  .scoreStrip > div:nth-child(2) canvas {
+    grid-column: 2;
+  }
+  .scoreStrip > div > div {
+    grid-column: 1/3;
+  }
+  .scoreStrip > div small {
+    display: none;
+  }
+  .scoreStrip > div b,
+  .scoreStrip > div:nth-child(2) b {
+    grid-area: 1/2;
+    margin: 0;
+    font-size: 35px;
+  }
+  .scoreStrip > div:nth-child(2) b {
+    grid-column: 1;
+  }
+  .broadcast .scoreStrip h2 {
+    margin-top: 4px;
+    font-size: 12px;
+  }
+  .scoreStrip > span {
+    font-size: 19px;
+    letter-spacing: 0;
+  }
+  .scoreStrip > span small {
+    font-size: 11px;
+    letter-spacing: 1px;
+  }
+  .broadcast .controls {
+    gap: 5px;
+    padding: 9px 4px;
+  }
+  .broadcast .controls .secondary {
+    padding: 0 6px;
+    min-width: 38px;
+    font-size: 13px;
+  }
+  .broadcast .controls .secondary:first-child,
+  .broadcast .controls .secondary:last-child {
+    min-width: 56px;
+  }
+  .ticker {
+    padding: 6px 10px;
+    gap: 9px;
+    font-size: 12px;
+    min-height: 53px;
+  }
+  .ticker b {
+    padding: 4px 6px;
+  }
+  .broadcast .call .primary {
+    font-size: 13px;
+    padding: 0 10px;
+    height: 39px;
+  }
+  .gameDigest {
+    grid-template-columns: minmax(0, 1fr);
+    margin-bottom: 12px;
+  }
+  .starNumber {
+    font-size: 178px;
+  }
+  .starLine {
+    gap: 18px;
+    margin-top: 7px;
+  }
+  .victoryBanner small {
+    margin-top: 11px;
+  }
+  .swingTrack {
+    height: 70px;
+  }
+  .statLedger td:first-child,
+  .statLedger th:first-child {
+    min-width: 108px;
+    max-width: 125px;
+    overflow-wrap: break-word;
+  }
+  .broadcast .five {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-template-rows: repeat(5, minmax(0, auto));
+    gap: 5px;
+  }
+  .broadcast .five button {
+    padding: 9px;
+    flex-direction: row;
+    justify-content: flex-start;
+    text-align: left;
+    gap: 7px;
+  }
+}

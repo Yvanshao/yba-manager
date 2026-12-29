@@ -3,7 +3,7 @@ import { brush } from './pixel.ts'
 
 export function harbor(c: CanvasRenderingContext2D, t: Team) {
   const { poly: p, rect: r, line: l, circle: o } = brush(c)
-  const rng = random(153)
+  const rng = random(153 + t.id * 31)
   const sky = c.createLinearGradient(0, 0, 0, 89)
   ;['#161946', '#413583', '#9058b2', '#e67694', '#ffaf76', '#ffdd93'].forEach((color, i) =>
     sky.addColorStop(i / 5, color),
@@ -234,7 +234,7 @@ export function harbor(c: CanvasRenderingContext2D, t: Team) {
     '8': ['111', '101', '111', '101', '111'],
     '9': ['111', '101', '111', '001', '111'],
   }
-  const number = String(t.players[2].number)
+  const number = t.code ? '03' : String(t.players[2].number)
   ;[...number].forEach((ch, i) =>
     digits[ch].forEach((row, y) =>
       [...row].forEach((px, x) => {

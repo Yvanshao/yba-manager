@@ -1,3 +1,6 @@
+import { skills as skillKeys } from '../src/game/league.ts'
+import { trainingLimit } from '../src/game/life.ts'
+import { contract } from '../src/game/agency.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { teams, swap, skills } from '../src/game/league.ts'
@@ -148,8 +151,10 @@ test('rookie earns a role, personal choices use actual on-court player, new seas
   }
   while (nextPairs(c).length) {
     const p = c.league[0].players[5]
-    if (p.three === 99) assert.throws(() => train(c, 5, 1))
-    c = playRound(train(c, 5, p.three === 99 ? 0 : 1)).career
+    if (p.three >= trainingLimit(c, 5, 1)) assert.throws(() => train(c, 5, 1))
+    c = playRound(
+      train(c, 5, [1, 0, 2, 3, 4].find((i) => p[skillKeys[i]] < trainingLimit(c, 5, i))!),
+    ).career
   }
   assert.ok(c.plan.lineup.indexOf(5) < 5)
   const updated = nextSeason(c)
@@ -158,7 +163,7 @@ test('rookie earns a role, personal choices use actual on-court player, new seas
   assert.equal(updated.league[0].players[5].age, 20)
   const veteran = { ...teams[0].players[0], age: 34 }
   assert.ok(skills.every((k) => agePlayer(veteran, 2, 0)[k] < veteran[k]))
-  assert.ok(finals(season(updated)).champion >= 0)
+  assert.ok(finals(season(contract(updated, updated.team, false))).champion >= 0)
 })
 test('legacy replay fixture from v0.1 and league snapshots remain stable', () => {
   const first = schedule()[0].map((clubs, i) => {
@@ -180,7 +185,7 @@ test('legacy replay fixture from v0.1 and league snapshots remain stable', () =>
       rounds: [first],
     }),
   )
-  assert.equal(migrated.version, 2)
+  assert.equal(migrated.version, 3)
   assert.equal(migrated.totals['y0-0'].games, 1)
   const changed = sign(migrated, 0, migrated.pool[0].uid)
   assert.deepEqual(simulate(matchInput(changed, changed.rounds[0][0])).score, [101, 80])

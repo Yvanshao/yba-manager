@@ -1,3 +1,11 @@
+NBA roster data, regular-season statistics and localized roster tables
+Adapted from English Wikipedia contributors. CC BY-SA 4.0
+https://creativecommons.org/licenses/by-sa/4.0/
+Data retrieved 2026-12-29. Extracted, filtered, normalized and translated.
+Sources by club and player, attribution and change notes:
+https://github.com/Yvanshao/yba-manager/tree/main/src/packs
+Team names are identifiers. No official endorsement or license to use marks or portraits is implied.
+
 react
 
 MIT License

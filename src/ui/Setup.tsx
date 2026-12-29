@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Check, FileUp } from 'lucide-react'
-import { teams, positions, styles, type Team } from '../game/league.ts'
-import { market, cap, prospect, uniqueNumbers } from '../game/people.ts'
+import { teams, positions, type Team } from '../game/league.ts'
+import { market, cap } from '../game/people.ts'
 import { expansion, parseLeague, leagueTemplate, type Brand } from '../game/editor.ts'
 import { createCareer, type Career } from '../game/season.ts'
-import { Modal, Emblem, LeagueContext, Portrait } from './Common.tsx'
+import { Modal, Emblem, LeagueContext } from './Common.tsx'
 export const seed = () => crypto.getRandomValues(new Uint32Array(1))[0]
 export function Editor({
   league,
@@ -21,7 +21,7 @@ export function Editor({
     <Modal title="联盟数据工坊" close={close}>
       <p>
         可直接编辑下方名单，或载入你有权使用的 YBA-2 文件。4～30 队，每队 10 人，前五人先发。五项能力
-        35～99，队内号码不重复。仅用于新生涯。
+        35～99，队内号码不重复。仅用于新生涯。导出为十人自定义名单，不含预备队、合同或 NBA 分区。
       </p>
       <div className="actions">
         <a
@@ -242,129 +242,5 @@ export function Expansion({
         确认建队并开赛
       </button>
     </Modal>
-  )
-}
-export function PlayerSetup({
-  league,
-  id,
-  fantasy,
-  start,
-}: {
-  league: Team[]
-  id: number
-  fantasy: boolean
-  start: (c: Career) => void
-}) {
-  const [own, set] = useState(true),
-    [pick, choose] = useState(0)
-  const [name, rename] = useState(''),
-    [pos, position] = useState(0),
-    [style, select] = useState(1)
-  const [height, h] = useState(190),
-    [weight, w] = useState(86),
-    [skin, tone] = useState(1),
-    [hair, cut] = useState(0)
-  const t = league[id],
-    p = own ? prospect(name.trim() || 'Yvan', pos, style, height, weight, skin, hair) : t.players[pick]
-  function join() {
-    const hero = own ? pos + 5 : pick
-    const roster = structuredClone(league)
-    if (own) {
-      roster[id].players[hero] = p
-      roster[id].players = uniqueNumbers(roster[id].players)
-    }
-    start(createCareer(p.name, id, seed(), roster, hero, fantasy))
-  }
-  return (
-    <div className="playerForm">
-      <div className="actions">
-        {['创建新人', '现有球员'].map((v, i) => (
-          <button
-            className="secondary"
-            type="button"
-            key={i}
-            aria-pressed={own === (i === 0)}
-            onClick={() => set(i === 0)}
-          >
-            {v}
-          </button>
-        ))}
-      </div>
-      {own ? (
-        <>
-          <div className="fields">
-            <label>
-              姓名
-              <input
-                placeholder="Yvan"
-                maxLength={12}
-                value={name}
-                onChange={(e) => rename(e.target.value)}
-              />
-            </label>
-            {(
-              [
-                ['位置', positions, pos, position],
-                ['打法', styles, style, select],
-                ['肤色', ['浅棕', '小麦', '褐色', '深棕'], skin, tone],
-                ['发型', ['短发', '卷发', '寸头'], hair, cut],
-              ] as const
-            ).map(([label, values, index, update]) => (
-              <label key={label}>
-                {label}
-                <select value={index} onChange={(e) => update(+e.target.value)}>
-                  {values.map((v, i) => (
-                    <option key={i} value={i}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-          </div>
-          <div className="fields">
-            <label>
-              身高 {height} cm
-              <input
-                type="range"
-                min={170}
-                max={220}
-                value={height}
-                onChange={(e) => h(+e.target.value)}
-              />
-            </label>
-            <label>
-              体重 {weight} kg
-              <input
-                type="range"
-                min={68}
-                max={125}
-                value={weight}
-                onChange={(e) => w(+e.target.value)}
-              />
-            </label>
-          </div>
-        </>
-      ) : (
-        <select aria-label="选择球员" value={pick} onChange={(e) => choose(+e.target.value)}>
-          {t.players.map((p, i) => (
-            <option key={i} value={i}>
-              {p.pos} · {p.name} · {p.overall}
-            </option>
-          ))}
-        </select>
-      )}
-      <div className="row">
-        <Portrait p={p} color={t.color} />
-        <p>
-          {p.name} · {p.pos} · {styles[p.style]} · OVR {p.overall}
-          <br />
-          {own ? '19 岁新秀，替换对应轮换席位，从替补打起。' : '沿用现有能力和队内轮换位置。'}
-        </p>
-      </div>
-      <button className="primary big" type="button" onClick={join}>
-        加入{t.name}
-      </button>
-    </div>
   )
 }

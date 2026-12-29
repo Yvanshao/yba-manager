@@ -15,6 +15,9 @@ export type Skill = (typeof skills)[number]
 export const labels = ['终结', '三分', '组织', '防守', '篮板']
 export const styles = ['突破手', '神射手', '组织核心', '防守尖兵', '篮板手']
 export type Player = Record<Skill, number> & {
+  debut?: number
+  years?: number
+  signature?: number
   uid: string
   name: string
   pos: (typeof positions)[number]
@@ -32,6 +35,12 @@ export type Player = Record<Skill, number> & {
   persona: number
 }
 export type Team = {
+  code?: string
+  edition?: string
+  conference?: string
+  division?: string
+  reserves?: Player[]
+  strategy?: number
   id: number
   name: string
   en: string

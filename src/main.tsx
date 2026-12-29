@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BookOpen, FolderOpen, CloudCheck, TriangleAlert, Plus } from 'lucide-react'
 import { teams } from './game/league.ts'
 import {
+  encodeCareer,
   matchInput,
   seasonLength,
   readCareer,
@@ -20,6 +21,7 @@ import '@fontsource/barlow-condensed/latin-600.css'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import './style.css'
 import './season.css'
+import './broadcast.css'
 const key = (slot: number) => 'yba:alpha:slot:' + slot
 function load(slot: number) {
   try {
@@ -32,6 +34,7 @@ function load(slot: number) {
 type Screen = { match: Match; input: Input; next?: Career }
 function App() {
   const [career, setCareer] = useState<Career | null>(null)
+  const [quiet, setQuiet] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [slot, setSlot] = useState(0)
   const [error, warn] = useState(false)
   const [dialog, show] = useState<'help' | 'files' | 'replace' | null>(null)
@@ -45,7 +48,7 @@ function App() {
     setCareer(c)
     setSlot(index)
     try {
-      localStorage.setItem(key(index), JSON.stringify(c))
+      localStorage.setItem(key(index), encodeCareer(c))
       warn(false)
     } catch {
       warn(true)
@@ -88,7 +91,7 @@ function App() {
             <strong>
               YBA <em>MANAGER</em>
             </strong>
-            <span className="alpha">V0.2 ALPHA</span>
+            <span className="alpha">V0.3 ALPHA 1</span>
           </div>
           <div className="row tools">
             {career && (
@@ -161,9 +164,20 @@ function App() {
         >
           {dialog === 'help' ? (
             <div className="help">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={quiet}
+                  onChange={(e) => {
+                    setQuiet(e.target.checked)
+                    document.documentElement.dataset.motion = e.target.checked ? 'off' : 'on'
+                  }}
+                />{' '}
+                减少动态效果（本次游戏）
+              </label>
               <h3>01　接管球队</h3>
               <p>
-                选经理或球员生涯。经理可扩军、选秀、签约和聘用教练。新人从替补打起，训练和表现决定首发。OVR
+                选经理或球员生涯。经理可扩军、选秀、签约和聘用教练。首轮开赛前可交易及选秀，到期合同请在换季前续约。自创新秀经试训签约，从替补打起，训练和表现决定首发。OVR
                 是十人基础能力的平均值，三项能力条展示初始先发的特点。球探只能估计潜力。
               </p>
               <h3>02　备战与比赛</h3>
@@ -174,12 +188,14 @@ function App() {
               </p>
               <h3>03　争夺总冠军</h3>
               <p>
-                常规赛主客场双循环，奇数队有轮空。前四名按 1 对 4、2 对 3
+                常规赛主客场双循环，奇数队有轮空。NBA 模拟赛季每队 58
+                场，东西区各取前八。原创和扩军档全联盟取 4、8 或 16 队。每轮高排名对低排名
                 单场淘汰，总决赛三局两胜。出局后仍可观战至冠军产生。
               </p>
               <h3>04　保存进度</h3>
               <p>
                 调整阵容、战术及每轮结束后自动保存在当前浏览器。直播中途刷新会回到赛前，重新进入时从「读取存档」继续。清除网站数据会删除进度。V0.1
+                及 V0.2
                 存档自动兼容，下一次保存升级。跨季保留冠军、战绩及个人荣誉，逐场回放只保留当前赛季。
               </p>
             </div>
@@ -202,7 +218,7 @@ function App() {
                         ' · ' +
                         (finals(c).champion >= 0
                           ? '赛季结束'
-                          : 'S' + c.season + ' ' + stage(c.rounds.length, seasonLength(c)))
+                          : 'S' + c.season + ' ' + stage(c.rounds.length, seasonLength(c), c.field))
                 return (
                   <button
                     key={i}
@@ -233,6 +249,45 @@ function App() {
                   </button>
                 )
               })}
+              {career && (
+                <button
+                  className="secondary backup"
+                  onClick={() => {
+                    const a = document.createElement('a')
+                    const url = URL.createObjectURL(
+                      new Blob([JSON.stringify(career)], { type: 'application/json' }),
+                    )
+                    a.download = 'YBA-S' + career.season + '-slot' + (slot + 1) + '.json'
+                    a.href = url
+                    a.click()
+                    setTimeout(() => URL.revokeObjectURL(url), 1000)
+                  }}
+                >
+                  导出当前生涯备份
+                </button>
+              )}
+              <label className="secondary backup">
+                从备份创建存档
+                <input
+                  type="file"
+                  hidden
+                  accept=".json"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0]
+                    if (!file) return
+                    e.target.value = ''
+                    try {
+                      if (file.size > 4000000) throw Error()
+                      const imported = readCareer(await file.text())
+                      if (error && !confirm('当前进度未保存，确定离开？')) return
+                      enter(null, 0)
+                      start(imported)
+                    } catch {
+                      alert('无法导入，请选择完整的 YBA 生涯存档（不超过 4 MB）')
+                    }
+                  }}
+                />
+              </label>
               {career && (
                 <button className="primary" onClick={reset}>
                   <Plus size={17} />

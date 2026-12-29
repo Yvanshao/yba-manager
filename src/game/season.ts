@@ -1,3 +1,6 @@
+import { progress, offSeason, trainingLimit } from './life.ts'
+import { agentFor, clubFit, newLife, validateLife, type Life } from './agency.ts'
+import { offseason, playoffSize, release } from './world.ts'
 import {
   mascotFit,
   talent,
@@ -17,7 +20,7 @@ import {
   uniqueNumbers,
   type Coach,
 } from './people.ts'
-import { teams, random, skills, clamp, type Plan, type Team, type Player } from './league.ts'
+import { teams, random, skills, positions, clamp, type Plan, type Team, type Player } from './league.ts'
 import { simulate, type Pair, type Input, type Order, type Stat } from './match.ts'
 
 export type Result = Input & { score: Pair }
@@ -28,10 +31,23 @@ export type History = {
   w: number
   l: number
   award: string
+  rank?: number
+  mvp?: string
+  rookie?: string
+  table?: { id: number; w: number; l: number }[]
+  moves?: string[]
+  club?: string
   personal?: Total
 }
 export type Career = {
-  version: 2
+  version: 3
+  life?: Life
+  picks: number[]
+  field: number
+  drafted: boolean
+  dealt: boolean
+  released?: string[]
+  moves: string[]
   manager: string
   team: number
   seed: number
@@ -81,7 +97,13 @@ export function createCareer(
   const league = structuredClone(source.map(assess))
   const taken = new Set(league.flatMap((t) => t.players.map((p) => p.uid)))
   return {
-    version: 2,
+    life: hero >= 0 ? { ...newLife(), locked: true } : undefined,
+    version: 3,
+    picks: league.map((t) => t.id),
+    field: playoffSize(league.length),
+    drafted: false,
+    dealt: false,
+    moves: [],
     manager,
     team,
     seed,
@@ -118,26 +140,43 @@ export function standings(c: Career) {
     }
   return table.sort((a, b) => b.w - a.w || b.diff - a.diff || b.pf - a.pf || a.id - b.id)
 }
-export const stage = (round: number, n = regular) =>
-  round < n ? '常规赛 · 第 ' + (round + 1) + ' 轮' : round === n ? '半决赛' : '总决赛 · G' + (round - n)
+export const finalsStart = (c: Career) => seasonLength(c) + Math.log2(c.field) - 1
+export function stage(round: number, n = regular, field = 4) {
+  if (round < n) return '常规赛 · 第 ' + (round + 1) + ' 轮'
+  const left = field / 2 ** (round - n)
+  return left > 4
+    ? left + ' 强淘汰赛'
+    : left === 4
+      ? '半决赛'
+      : '总决赛 · G' + (round - n - Math.log2(field) + 2)
+}
 export function finals(c: Career) {
   const wins = c.league.map(() => 0)
-  for (const [game] of c.rounds.slice(seasonLength(c) + 1)) wins[winner(game)]++
+  for (const [game] of c.rounds.slice(finalsStart(c))) wins[winner(game)]++
   return { wins, champion: wins.indexOf(2) }
 }
 export function nextPairs(c: Career): Pair[] {
   const r = c.rounds.length,
     n = seasonLength(c)
   if (r < n) return schedule(c.league.length)[r]
-  const rank = standings(c).map((row) => row.id)
-  if (r === n)
-    return [
-      [rank[0], rank[3]],
-      [rank[1], rank[2]],
-    ]
   if (finals(c).champion >= 0) return []
-  const [a, b] = c.rounds[n].map(winner).sort((a, b) => rank.indexOf(a) - rank.indexOf(b))
-  return r === n + 2 ? [[b, a]] : [[a, b]]
+  const rank = standings(c).map((row) => row.id)
+  const previous = c.rounds[Math.min(r, finalsStart(c)) - 1]
+  if (c.field === 16 && c.league.every((t) => !!t.conference) && r < finalsStart(c)) {
+    const alive = r === n ? rank : previous.map(winner)
+    return ['东区', '西区'].flatMap((region) => {
+      const seeds = rank
+        .filter((id) => alive.includes(id) && c.league[id].conference === region)
+        .slice(0, 8)
+      return seeds.slice(0, seeds.length / 2).map((id, i): Pair => [id, seeds[seeds.length - 1 - i]])
+    })
+  }
+  const ids =
+    r === n
+      ? rank.slice(0, c.field)
+      : previous.map(winner).sort((a, b) => rank.indexOf(a) - rank.indexOf(b))
+  if (r === finalsStart(c) + 1) ids.reverse()
+  return ids.slice(0, ids.length / 2).map((id, i) => [id, ids[ids.length - 1 - i]])
 }
 export function headline(c: Career, line: string) {
   return [line, ...c.news].slice(0, 6)
@@ -153,15 +192,18 @@ export function hire(c: Career, k: Coach) {
 export function sign(c: Career, id: number, uid: string) {
   const team = c.league[c.team],
     p = c.pool.find((p) => p.uid === uid)
-  if (!p || c.hero >= 0 || team.players[id]?.pos !== p.pos) throw Error('只能替换同位置球员')
+  if (!p || c.released?.includes(uid) || c.hero >= 0 || team.players[id]?.pos !== p.pos)
+    throw Error('只能替换同位置球员')
   const players = [...team.players]
   const old = players[id]
-  players[id] = p
+  players[id] = { ...p, years: p.years ?? 2 }
   const t = { ...team, players: uniqueNumbers(players) }
   if (payroll(t) > cap && payroll(t) >= payroll(team)) throw Error('超出工资帽')
   return {
     ...replaceTeam(c, t),
-    pool: c.pool.filter((a) => a !== p),
+    pool: [...c.pool.filter((a) => a !== p), release(old)],
+    released: [...(c.released ?? []), old.uid],
+    moves: [...c.moves, '签入 ' + p.name + '，替换 ' + old.name],
     news: headline(c, '签下 ' + p.name + '，' + old.name + ' 离队。'),
   }
 }
@@ -171,10 +213,11 @@ export function train(c: Career, id: number, index: number) {
   const t = c.league[c.team],
     p = t.players[id],
     k = skills[index]
-  if (!p || !k || p[k] >= 99) throw Error('请选择未满级的项目')
+  if (!p || !k || p[k] >= trainingLimit(c, id, index)) throw Error('请选择未满级的项目')
   const { growth } = chemistry(c.staff, c.plan, t.players)
   const threshold = clamp(
-    0.02 +
+    (c.life ? (agentFor(c.life).growth - 55) * 0.003 : 0) +
+      0.02 +
       talent(p) * 0.03 +
       growth * 0.57 +
       (26 - p.age) * 0.02 +
@@ -183,7 +226,8 @@ export function train(c: Career, id: number, index: number) {
     0.85,
   )
   const gain = random(c.seed + c.rounds.length * 13267 + id)() < threshold ? 2 : 1
-  const next = { ...p, [k]: clamp(p[k] + gain), mood: clamp(p.mood + 2, 0) }
+  const actual = Math.min(trainingLimit(c, id, index) - p[k], gain)
+  const next = { ...p, [k]: clamp(p[k] + actual), mood: clamp(p.mood + 2, 0) }
   const updated = replaceTeam(c, { ...t, players: t.players.map((x, i) => (i === id ? next : x)) })
   return {
     ...updated,
@@ -223,6 +267,7 @@ function tally(totals: Career['totals'], rows: Stat[], players: Player[]) {
   })
 }
 export function playRound(c: Career, orders: Order[] = []) {
+  if (c.life && (!c.life.term || !c.life.years)) throw Error('请先处理到期合同')
   const totals = { ...c.totals }
   const games = nextPairs(c).map((clubs, i) => {
     const plans = clubs.map((id) => (id === c.team ? c.plan : c.league[id].plan)) as Input['plans']
@@ -241,7 +286,26 @@ export function playRound(c: Career, orders: Order[] = []) {
     )
     const cameo = side >= 0 ? emergency(c, seed) : undefined
     if (cameo) rosters[side] = uniqueNumbers([...rosters[side], cameo])
+    const role =
+      side >= 0 && c.life
+        ? {
+            actor: c.hero,
+            side,
+            extra: clamp(
+              Math.round(
+                (clubFit(rosters[side][c.hero], c.league[c.team]) - 78) * 1.6 +
+                  c.trust * 1.35 +
+                  c.life.sync * 0.18 +
+                  c.life.energy -
+                  12,
+              ),
+              -24,
+              55,
+            ),
+          }
+        : undefined
     const input: Input = {
+      role,
       clubs,
       plans,
       seed,
@@ -288,11 +352,14 @@ export function playRound(c: Career, orders: Order[] = []) {
       }
     if (c.hero >= 0) {
       const line = focus.match.box[focus.side][c.hero]
-      const trust = clamp(c.trust + (line.pts + line.ast * 2 + line.reb >= 7 ? 3 : 1), 0, 25)
+      const { trust, life } = progress(c, line, won, c.rounds.length + 1)
+      career.life = life
       const lineup = [...c.plan.lineup],
         slot = lineup.indexOf(c.hero)
       const partner = slot >= 5 ? slot - 5 : slot + 5
-      const starter = players[c.hero].overall + trust * 0.6 >= players[lineup[partner]].overall
+      const starter =
+        players[c.hero].overall + trust * 0.52 + (clubFit(players[c.hero], t) - 78) * 0.14 >=
+        players[lineup[partner]].overall
       if (starter !== slot < 5) {
         ;[lineup[slot], lineup[partner]] = [lineup[partner], lineup[slot]]
         career.news = headline(
@@ -310,7 +377,23 @@ export function recap(c: Career): History {
   if (champion === -1) throw Error('尚未决出冠军')
   const { w, l } = standings(c).find((row) => row.id === c.team)!
   const personal = c.hero >= 0 ? c.totals[c.league[c.team].players[c.hero].uid] : undefined
+  const eligible = Object.entries(c.totals).filter(
+    ([, s]) => s.games >= Math.floor(seasonLength(c) * 0.5),
+  )
+  const impact = (s: Total) => (s.pts + s.ast * 1.5 + s.reb + s.stl + s.blk - s.tov) / s.games
+  eligible.sort((a, b) => impact(b[1]) - impact(a[1]))
+  const mvp = eligible[0]?.[1]
+  const youths = new Set(
+    c.league.flatMap((t) =>
+      t.players
+        .filter((p) => p.debut === c.season || (c.season === 1 && p.age === 19))
+        .map((p) => p.uid),
+    ),
+  )
+  const rookie = eligible.find(([id]) => youths.has(id))?.[1]
   const award = [
+    personal && personal === mvp ? 'MVP' : '',
+    personal && personal === rookie ? '最佳新秀' : '',
     champion === c.team ? '总冠军' : '',
     personal && personal.pts === Math.max(...Object.values(c.totals).map((t) => t.pts))
       ? '赛季总得分王'
@@ -321,7 +404,20 @@ export function recap(c: Career): History {
   ]
     .filter(Boolean)
     .join(' · ')
-  return { season: c.season, champion: c.league[champion].name, w, l, award, personal }
+  return {
+    season: c.season,
+    mvp: mvp?.name,
+    rookie: rookie?.name,
+    moves: c.moves,
+    table: standings(c).map(({ id, w, l }) => ({ id, w, l })),
+    rank: standings(c).findIndex((row) => row.id === c.team) + 1,
+    club: c.league[c.team].name,
+    champion: c.league[champion].name,
+    w,
+    l,
+    award,
+    personal,
+  }
 }
 export function nextSeason(c: Career): Career {
   const summary = recap(c),
@@ -329,8 +425,11 @@ export function nextSeason(c: Career): Career {
   const league = c.league.map((t) =>
     assess({
       ...t,
+      reserves: t.reserves?.filter((p) => p.age < 38).map((p, i) => agePlayer(p, season, t.id * 10 + i)),
       players: uniqueNumbers(
         t.players.map((p, i) => {
+          if (t.id === c.team && i === c.hero && c.life)
+            p = { ...p, years: Math.max(0, c.life.years - 1) }
           if (t.id === c.team && i === c.hero && p.age >= 38)
             return refresh({ ...p, age: p.age + 1, inside: clamp(p.inside - 2), def: clamp(p.def - 2) })
           return agePlayer(p, season, t.id * 10 + i)
@@ -343,20 +442,43 @@ export function nextSeason(c: Career): Career {
       ? { ...k, years: k.years - 1 }
       : { ...coach(k.role, k.role % 3, season, c.team), cost: 2 },
   )
+  const history = [...c.history, summary]
+  const actions = offseason({
+    ...c,
+    season,
+    league,
+    history,
+    pool: [
+      ...market(season),
+      ...c.pool
+        .filter((p) => p.uid.startsWith('nba') && p.age < 38)
+        .map((p, i) => release(agePlayer(p, season, 310 + i))),
+    ],
+  })
   return {
     ...c,
     staff,
-    league,
+    ...actions,
+    released: [],
+    picks: league.map((t) => t.id),
+    drafted: false,
+    dealt: false,
     season,
-    history: [...c.history, summary],
+    life: c.life
+      ? offSeason(c.life, c.league[c.team].players[c.hero], summary.champion === summary.club)
+      : undefined,
+    history,
     rounds: [],
     totals: {},
     seed: (c.seed + 0x45162739) >>> 0,
     trained: false,
-    pool: market(season),
+
     trust: Math.floor(c.trust / 2),
     cameoUsed: false,
-    news: ['S' + season + ' 开幕。球员完成休赛期成长与年龄调整，到期教练由临时教练接任。'],
+    news: [
+      'S' + season + ' 开幕。成长与合同已结算，请核对轮换和薪资。',
+      ...actions.moves.filter((m) => m.includes(league[c.team].name)).slice(0, 4),
+    ],
   }
 }
 
@@ -369,19 +491,63 @@ function validPlan(p: Plan) {
     [p.offense, p.defense, p.tempo].every((n) => [0, 1, 2].includes(n))
   )
 }
+// Intern exact repeats in game snapshots without rounding boosts or losing replay inputs.
+export function encodeCareer(c: Career) {
+  const lookup = new Map<string, number>()
+  function index(value: unknown) {
+    const key = JSON.stringify(value)
+    if (!lookup.has(key)) lookup.set(key, lookup.size)
+    return lookup.get(key)!
+  }
+  const rounds = c.rounds.map((round) =>
+    round.map((game) => ({
+      ...game,
+      plans: game.plans.map(index),
+      boosts: game.boosts?.map(index),
+      rosters: game.rosters?.map((players) => players.map(index)),
+    })),
+  )
+  return JSON.stringify({ ...c, rounds, dictionary: [...lookup.keys()].map((s) => JSON.parse(s)) })
+}
 export function readCareer(json: string): Career {
   const raw = JSON.parse(json)
   const invalid = () => {
     throw new Error('存档不完整或版本不兼容')
   }
+  if (raw?.version === 3 && Array.isArray(raw.dictionary)) {
+    const get = (id: number) => raw.dictionary[id]
+    for (const round of raw.rounds)
+      for (const game of round) {
+        game.plans = game.plans.map(get)
+        if (game.boosts) game.boosts = game.boosts.map(get)
+        if (game.rosters) game.rosters = game.rosters.map((list: number[]) => list.map(get))
+      }
+    delete raw.dictionary
+  }
   const legacy = raw?.version === 1
-  if (!legacy && raw?.version !== 2) invalid()
+  if (!legacy && raw?.version !== 2 && raw?.version !== 3) invalid()
   const c: Career = legacy
     ? { ...createCareer(raw.manager, raw.team, raw.seed), plan: raw.plan, rounds: raw.rounds }
-    : raw
+    : raw.version === 2
+      ? {
+          ...raw,
+          version: 3,
+          picks: raw.league.map((t: Team) => t.id),
+          field: 4,
+          moves: [],
+          dealt: false,
+          drafted: false,
+        }
+      : raw
+  if (raw.version === 2 && c.hero >= 0) c.life = { ...newLife(), locked: true }
+  if ((c.hero >= 0 && (!c.life || !validateLife(c.life))) || (c.hero < 0 && c.life)) invalid()
   const validPlayer = (p: Player) =>
     typeof p.uid === 'string' &&
     typeof p.name === 'string' &&
+    positions.includes(p.pos) &&
+    p.age >= 16 &&
+    p.salary >= 0 &&
+    [p.age, p.salary, p.mood, p.overall].every(Number.isFinite) &&
     skills.every((k) => Number.isFinite(p[k])) &&
     Number.isInteger(p.number) &&
     p.number >= 0 &&
@@ -397,22 +563,50 @@ export function readCareer(json: string): Career {
     c.league.length < 4 ||
     c.league.length > 31 ||
     !Array.isArray(c.rounds) ||
-    c.rounds.length > seasonLength(c) + 4 ||
+    !Array.isArray(c.picks) ||
+    c.picks.length !== c.league.length ||
+    c.picks.some((n) => !Number.isInteger(n) || n < -1 || n >= c.league.length) ||
+    ![4, 8, 16].includes(c.field) ||
+    c.field > c.league.length ||
+    !Array.isArray(c.moves) ||
+    c.rounds.length > finalsStart(c) + 3 ||
     !Array.isArray(c.staff) ||
     c.staff.length !== 5 ||
+    !c.staff.every((a, i) => a?.role === i && typeof a.name === 'string' && Number.isFinite(a.level)) ||
+    !Number.isInteger(c.season) ||
+    c.season < 1 ||
     !Array.isArray(c.history) ||
+    !c.history.every(
+      (h) =>
+        typeof h.champion === 'string' &&
+        (!h.moves || Array.isArray(h.moves)) &&
+        (!h.table || Array.isArray(h.table)),
+    ) ||
+    (c.released && !Array.isArray(c.released)) ||
+    !c.moves.every((m) => typeof m === 'string') ||
     !Array.isArray(c.news) ||
+    !c.news.every((m) => typeof m === 'string') ||
     !Array.isArray(c.pool) ||
+    !c.pool.every(validPlayer) ||
     !c.totals ||
     !Number.isInteger(c.hero) ||
     c.hero < -1 ||
     c.hero >= 10 ||
     !c.league.every(
       (t, i) =>
-        t.id === i && validPlan(t.plan) && t.players.length === 10 && t.players.every(validPlayer),
+        t.id === i &&
+        typeof t.name === 'string' &&
+        typeof t.en === 'string' &&
+        (!t.code || typeof t.code === 'string') &&
+        validPlan(t.plan) &&
+        t.players.length === 10 &&
+        t.players.every(validPlayer) &&
+        (!t.reserves || (Array.isArray(t.reserves) && t.reserves.every(validPlayer))),
     )
   )
     invalid()
+  const members = c.league.flatMap((t) => [...t.players, ...(t.reserves ?? [])]).concat(c.pool)
+  if (new Set(members.map((p) => p.uid)).size !== members.length) invalid()
   const check = { ...c, rounds: [] as Result[][] }
   for (const round of c.rounds) {
     const pairs = nextPairs(check)
@@ -431,7 +625,14 @@ export function readCareer(json: string): Career {
             game.rosters.some(
               (ps, s) => ps.length !== (game.cameo === s ? 11 : 10) || !ps.every(validPlayer),
             ))) ||
-        game.orders?.some((o) => o.plan && !validPlan(o.plan))
+        (game.boosts &&
+          (!Array.isArray(game.boosts) ||
+            game.boosts.length !== 2 ||
+            game.boosts.some(
+              (b) => ![b?.attack, b?.defense, b?.fitness, b?.reb].every(Number.isFinite),
+            ))) ||
+        (game.cameo !== undefined && (!game.rosters || ![0, 1].includes(game.cameo))) ||
+        game.orders?.some((o) => ![0, 1].includes(o.side) || (o.plan && !validPlan(o.plan)))
       )
         invalid()
       if (legacy) {

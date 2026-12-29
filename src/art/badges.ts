@@ -15,6 +15,40 @@ export function badge(c: CanvasRenderingContext2D, t: Team) {
     f()
     c.restore()
   }
+  if (t.code) {
+    p(b, 2, 6, 18, 2, 34, 6, 32, 25, 18, 35, 4, 25)
+    p(a, 4, 7, 18, 4, 32, 7, 30, 24, 18, 32, 6, 24)
+    p(k, 6, 9, 18, 6, 30, 9, 28, 22, 18, 29, 8, 22)
+    r(a, 14, 9, 8, 2)
+    r(a, 16, 23, 4, 2)
+    c.save()
+    c.fillStyle = w
+    c.textAlign = 'center'
+    c.font = 'bold 10px monospace'
+    c.fillText(t.code, 18, 20)
+    c.restore()
+    return
+  }
+  if (t.badge >= 8) {
+    const shape = t.badge % 4
+    if (shape === 0) p(b, 1, 6, 18, 10, 35, 6, 29, 23, 18, 34, 7, 23)
+    if (shape === 1) p(b, 18, 1, 34, 13, 30, 29, 18, 34, 6, 29, 2, 13)
+    if (shape === 2) p(b, 1, 17, 18, 1, 35, 17, 18, 35)
+    if (shape === 3) p(b, 3, 6, 33, 6, 32, 25, 18, 34, 4, 25)
+    mirror(() => {
+      p(a, 2, 7, 14, 11, 16, 27, 8, 22)
+      p(k, 4, 12, 12, 15, 12, 17)
+      p(k, 7, 17, 14, 20, 14, 22)
+      l(w, 5, 8, 13, 10)
+    })
+    p(k, 9, 12, 18, 3, 27, 12, 24, 24, 18, 30, 12, 24)
+    c.fillStyle = a
+    c.font = 'bold italic 17px monospace'
+    c.textAlign = 'center'
+    c.fillText(t.en[0], 18, 22)
+    r(w, 14, 24, 8)
+    return
+  }
   switch (t.badge) {
     case 0:
       p(b, 18, 2, 31, 2, 22, 13, 32, 13, 8, 35, 14, 22, 4, 22)

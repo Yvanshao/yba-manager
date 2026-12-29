@@ -5,6 +5,15 @@ export const leagueTemplate = (league = teams) =>
   JSON.stringify(
     {
       format: 'YBA-2',
+      attribution: league[0].edition
+        ? {
+            authors: 'English Wikipedia contributors',
+            license: 'https://creativecommons.org/licenses/by-sa/4.0/',
+            sources: 'https://github.com/Yvanshao/yba-manager/tree/main/src/packs',
+            edition: league[0].edition,
+            modifications: 'Translated, changed roster size, assigned simulation roles and attributes.',
+          }
+        : undefined,
       teams: league.map(({ name, en, arena, color, shade, kit, badge, players }) => ({
         name,
         en,
@@ -47,7 +56,7 @@ export function parseLeague(text: string): Team[] {
       !validName(t.en, 32) ||
       !validName(t.arena, 32) ||
       ![t.color, t.shade].every((s) => /^#[0-9a-f]{6}$/i.test(s)) ||
-      !bounded(t.badge, 0, 7) ||
+      !bounded(t.badge, 0, 29) ||
       !bounded(t.kit, 0, 2)
     )
       throw Error('第 ' + (id + 1) + ' 队名称重复或球队信息不完整')
