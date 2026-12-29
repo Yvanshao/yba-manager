@@ -403,9 +403,70 @@ meter::-moz-meter-bar {
 .versus h2 {
   font-size: clamp(16px, 1.55vw, 22px);
 }
-.fast {
-  margin: 15px auto 0;
+.simOptions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 12px;
+}
+.simOptions button {
   font-size: 13px;
+  min-height: 40px;
+  padding: 4px 0;
+}
+.simOptions button:last-child {
+  color: var(--lime);
+}
+.seasonReport {
+  margin-top: 18px;
+}
+.seasonReport .teamName {
+  font-weight: 700;
+  min-width: 0;
+}
+.seasonReport small,
+.seasonRecord span,
+.roundOpponent > span:not(.teamName) {
+  color: var(--muted);
+  font-size: 13px;
+}
+.seasonRecord {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 16px 0;
+  padding: 15px;
+  background: #10151b;
+  border-left: 3px solid var(--team);
+}
+.seasonRecord div {
+  display: grid;
+  gap: 4px;
+}
+.seasonRecord div:last-child {
+  text-align: right;
+}
+.seasonRecord strong {
+  color: var(--team);
+  font-size: clamp(21px, 5vw, 30px);
+  font-variant-numeric: tabular-nums;
+}
+.seasonReport progress {
+  width: 100%;
+  accent-color: var(--lime);
+}
+.roundOpponent {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.seasonReport .actions {
+  margin-top: 20px;
+}
+.seasonReport .actions button {
+  padding-inline: 6px;
 }
 .frontOffice {
   background: #171c21;

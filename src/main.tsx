@@ -91,7 +91,7 @@ function App() {
             <strong>
               YBA <em>MANAGER</em>
             </strong>
-            <span className="alpha">V0.3 ALPHA 1</span>
+            <span className="alpha">V0.3 ALPHA 2</span>
           </div>
           <div className="row tools">
             {career && (
@@ -188,7 +188,7 @@ function App() {
               </p>
               <h3>03　争夺总冠军</h3>
               <p>
-                常规赛主客场双循环，奇数队有轮空。NBA 模拟赛季每队 58
+                常规赛主客场双循环，奇数队有轮空。两种生涯都能选「模拟至常规赛结束」，跳过逐轮训练和临场选择，查看战绩与首轮对阵。NBA 模拟赛季每队 58
                 场，东西区各取前八。原创和扩军档全联盟取 4、8 或 16 队。每轮高排名对低排名
                 单场淘汰，总决赛三局两胜。出局后仍可观战至冠军产生。
               </p>

@@ -6,7 +6,7 @@ import { Results, moment, period, clock } from './Results.tsx'
 import { finals, type Career } from '../game/season.ts'
 import type { Input, Order, Side } from '../game/match.ts'
 import { describe, type Match, type Event } from '../game/match.ts'
-import { court } from '../art/court.ts'
+import { court, density } from '../art/court.ts'
 import './arena.css'
 
 function useReducedMotion() {
@@ -16,7 +16,10 @@ function useReducedMotion() {
     const update = () => set(media.matches || document.documentElement.dataset.motion === 'off')
     update()
     const observer = new MutationObserver(update)
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-motion'] })
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-motion'],
+    })
     media.addEventListener('change', update)
     return () => {
       observer.disconnect()
@@ -73,7 +76,7 @@ function Floor({
     frame = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(frame)
   }, [event, speed, reduced, input, previous, teams, advance, reveal])
-  return <canvas ref={ref} width={360} height={240} aria-label="回合动画" />
+  return <canvas ref={ref} width={360 * density} height={240 * density} aria-label="回合动画" />
 }
 type Props = {
   match: Match
@@ -137,7 +140,9 @@ export function MatchView({ match, input, career, order, live, done, close }: Pr
     (mySide >= 0 &&
       events
         .slice(index + 1)
-        .some((e) => e.q === current.q && e.side === mySide && e.units[mySide].includes(career.hero)))
+        .some(
+          (e) => e.q === current.q && e.side === mySide && e.units[mySide].includes(career.hero),
+        ))
   const used =
     career.hero >= 0 && input.orders?.some((o) => o.choice && events[o.at - 1]?.q === current?.q)
   const title =
@@ -227,7 +232,9 @@ export function MatchView({ match, input, career, order, live, done, close }: Pr
             </div>
             <b
               key={shown[i]}
-              className={(shown[i] > shown[1 - i] ? 'lime ' : '') + (!end && shown[i] ? 'scorePop' : '')}
+              className={
+                (shown[i] > shown[1 - i] ? 'lime ' : '') + (!end && shown[i] ? 'scorePop' : '')
+              }
             >
               {shown[i]}
             </b>

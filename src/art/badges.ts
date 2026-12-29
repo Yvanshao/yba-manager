@@ -1,4 +1,5 @@
 import type { Team } from '../game/league.ts'
+import { clubMark } from './clubMarks.ts'
 import { brush } from './pixel.ts'
 export function badge(c: CanvasRenderingContext2D, t: Team) {
   const { poly: p, rect: r, line: l } = brush(c)
@@ -15,6 +16,7 @@ export function badge(c: CanvasRenderingContext2D, t: Team) {
     f()
     c.restore()
   }
+  if (t.code && clubMark(c, t.code, a)) return
   if (t.code) {
     p(b, 2, 6, 18, 2, 34, 6, 32, 25, 18, 35, 4, 25)
     p(a, 4, 7, 18, 4, 32, 7, 30, 24, 18, 32, 6, 24)

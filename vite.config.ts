@@ -1,5 +1,15 @@
+import { existsSync, readdirSync } from 'node:fs'
 import { defineConfig } from 'vite'
-export default defineConfig({
+// Only expose local filenames to the dev server. Never import images into the build.
+const portraits = new URL('./portraits.local/', import.meta.url)
+export default defineConfig(({ command }) => ({
+  define: {
+    __LOCAL_PORTRAITS__: JSON.stringify(
+      command === 'serve' && existsSync(portraits)
+        ? readdirSync(portraits).filter((file) => /\.(png|jpe?g|webp)$/i.test(file))
+        : [],
+    ),
+  },
   base: './',
   build: {
     rollupOptions: {
@@ -10,4 +20,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

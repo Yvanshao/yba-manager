@@ -155,6 +155,15 @@ export function finals(c: Career) {
   for (const [game] of c.rounds.slice(finalsStart(c))) wins[winner(game)]++
   return { wins, champion: wins.indexOf(2) }
 }
+export const usesConferences = (c: Career) => c.field === 16 && c.league.every((t) => !!t.conference)
+
+export function advanceRegular(c: Career, limit = seasonLength(c)) {
+  const end = Math.min(seasonLength(c), c.rounds.length + limit)
+  let next = c
+  while (next.rounds.length < end) next = playRound(next).career
+  return next
+}
+
 export function nextPairs(c: Career): Pair[] {
   const r = c.rounds.length,
     n = seasonLength(c)
@@ -162,7 +171,7 @@ export function nextPairs(c: Career): Pair[] {
   if (finals(c).champion >= 0) return []
   const rank = standings(c).map((row) => row.id)
   const previous = c.rounds[Math.min(r, finalsStart(c)) - 1]
-  if (c.field === 16 && c.league.every((t) => !!t.conference) && r < finalsStart(c)) {
+  if (usesConferences(c) && r < finalsStart(c)) {
     const alive = r === n ? rank : previous.map(winner)
     return ['东区', '西区'].flatMap((region) => {
       const seeds = rank

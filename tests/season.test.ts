@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   createCareer,
+  advanceRegular,
+  seasonLength,
+  encodeCareer,
   regular,
   fixtures,
   standings,
@@ -114,4 +117,36 @@ test('bad save, illegal roster and post-season extra rounds rejected', () => {
   assert.throws(() => readCareer(JSON.stringify({ ...c, rounds: [[]] })))
   c.plan.lineup[0] = 1
   assert.throws(() => readCareer(JSON.stringify(c)))
+})
+
+test('finishing a regular season from midseason matches each individual round and preserves the starting save', () => {
+  const start = advanceRegular(createCareer('GM', 2, 219), 10)
+  const original = encodeCareer(start)
+  let manual = start
+  while (manual.rounds.length < regular) manual = playRound(manual).career
+  const fast = advanceRegular(start)
+  assert.deepEqual(fast, manual)
+  assert.equal(encodeCareer(start), original)
+  assert.deepEqual(nextPairs(fast), nextPairs(manual))
+  assert.equal(advanceRegular(fast), fast)
+  const first = playRound(fast).career
+  assert.equal(advanceRegular(first, 10), first)
+})
+
+test('odd league counts byes correctly and player career keeps pending decisions', () => {
+  const c = createCareer('PG', 1, 23, teams.slice(0, 7), 0)
+  const opening = advanceRegular(c, 2)
+  assert.notEqual(opening.life?.story, undefined)
+  const last = advanceRegular(opening)
+  assert.equal(last.rounds.length, seasonLength(c))
+  assert.ok(standings(last).every((row) => row.w + row.l === 12))
+  assert.equal(last.life?.story, opening.life?.story)
+  assert.equal(last.totals[c.league[c.team].players[c.hero].uid].games, 12)
+  assert.deepEqual(
+    nextPairs(last).flat().sort(),
+    standings(last)
+      .slice(0, 4)
+      .map((row) => row.id)
+      .sort(),
+  )
 })

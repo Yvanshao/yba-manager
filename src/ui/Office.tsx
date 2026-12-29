@@ -1,3 +1,4 @@
+import { RegularSeasonSim } from './RegularSeasonSim.tsx'
 import { Market } from './Market.tsx'
 import { AgentDesk, Story } from './Recruit.tsx'
 import { identity, yearsLeft } from '../game/world.ts'
@@ -20,7 +21,8 @@ import {
 import { defenses, offenses, positions, swap, tempos, type Plan } from '../game/league.ts'
 import {
   finals,
-  playRound,
+  advanceRegular,
+  usesConferences,
   finalsStart,
   schedule,
   seasonLength,
@@ -240,7 +242,7 @@ function Tactics({ plan, update }: { plan: Plan; update: (p: Plan) => void }) {
   )
 }
 function Table({ c, short = false }: { c: Career; short?: boolean }) {
-  const split = c.field === 16 && c.league.every((t) => !!t.conference)
+  const split = usesConferences(c)
   const [region, filter] = useState(split ? c.league[c.team].conference! : '')
   const rank = standings(c).filter((x) => !region || c.league[x.id].conference === region)
   const place = rank.findIndex((row) => row.id === c.team)
@@ -423,11 +425,7 @@ export function Office({ c, update, play, review, save }: Props) {
   const expires = t.players.filter((p) => p.age < 38 && yearsLeft(p) === 1).length
   const blocked = c.life && (!c.life.years || !c.life.term)
   const area = t.conference ?? identity(t).region
-  function fast() {
-    let next = c
-    for (let i = 0; i < 10 && next.rounds.length < regular; i++) next = playRound(next).career
-    save(next)
-  }
+  const [simulateRest, showSim] = useState(false)
   return (
     <div className="franchise" style={{ '--team': t.color } as CSSProperties}>
       <div className="between officeTitle">
@@ -579,10 +577,28 @@ export function Office({ c, update, play, review, save }: Props) {
                         快速模拟本轮
                       </button>
                     </div>
-                    {!personal && r < regular && (
-                      <button className="plain fast" onClick={fast}>
-                        <FastForward size={14} /> 连续模拟 {Math.min(10, regular - r)} 轮
-                      </button>
+                    {r < regular && (
+                      <div className="simOptions">
+                        {!personal && regular - r > 10 && (
+                          <button className="plain" onClick={() => save(advanceRegular(c, 10))}>
+                            连续模拟 10 轮
+                          </button>
+                        )}
+                        <button className="plain" onClick={() => showSim(true)}>
+                          <FastForward size={16} /> 模拟至常规赛结束
+                        </button>
+                      </div>
+                    )}
+                    {simulateRest && (
+                      <RegularSeasonSim
+                        c={c}
+                        save={save}
+                        close={() => showSim(false)}
+                        table={() => {
+                          showSim(false)
+                          setTab(4)
+                        }}
+                      />
                     )}
                   </div>
                 </div>

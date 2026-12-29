@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
+import { fact } from '../game/nba.ts'
 import { teams } from '../game/league.ts'
 import { badge } from '../art/badges.ts'
 import { harbor } from '../art/harbor.ts'
@@ -10,7 +11,14 @@ export function Emblem({ id, size = 44 }: { id: number; size?: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => badge(ref.current!.getContext('2d')!, teams[id]), [id, teams])
   return (
-    <canvas className="emblem" aria-hidden ref={ref} width={36} height={36} style={{ width: size }} />
+    <canvas
+      className="emblem"
+      aria-hidden
+      ref={ref}
+      width={36}
+      height={36}
+      style={{ width: size }}
+    />
   )
 }
 export function Scene({ id }: { id: number }) {
@@ -76,13 +84,32 @@ export function TeamName({ id }: { id: number }) {
   )
 }
 
+declare const __LOCAL_PORTRAITS__: string[]
+const localPortraits = new Map(
+  __LOCAL_PORTRAITS__.map((file) => [file.slice(0, file.lastIndexOf('.')), file]),
+)
+
 export function Portrait({ p, color }: { p: import('../game/league.ts').Player; color: string }) {
-  if (p.uid.startsWith('nba'))
+  const [failed, setFailed] = useState<string>()
+  if (p.uid.startsWith('nba')) {
+    const file = localPortraits.get(fact(p)?.name ?? '') ?? localPortraits.get(p.name)
+    if (file && file !== failed)
+      return (
+        <img
+          src={'./portraits.local/' + encodeURIComponent(file)}
+          alt={p.name + ' 的本地照片'}
+          onError={() => setFailed(file)}
+          width={64}
+          height={68}
+          style={{ objectFit: 'cover', objectPosition: '50% 20%', flexShrink: 0 }}
+        />
+      )
     return (
       <strong className="jersey" style={{ color }}>
         #{p.number}
       </strong>
     )
+  }
   const skin = ['#efaa71', '#d78251', '#9d563a', '#713824'][p.skin]
   return (
     <svg

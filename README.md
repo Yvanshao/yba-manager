@@ -1,4 +1,4 @@
-# YBA Manager · V0.3 Alpha 1
+# YBA Manager · V0.3 Alpha 2
 
 **[在线试玩](https://yvanshao.github.io/yba-manager/)**　[设计与验收](docs/DESIGN.md)　[名单来源](src/packs/README.md)　[更新日志](CHANGELOG.md)　[路线图](docs/ROADMAP.md)　[构建与部署](https://github.com/Yvanshao/yba-manager/actions/workflows/pages.yml)
 
@@ -20,11 +20,11 @@
 
 ## 比赛日
 
-经理可暂停换人与布置战术，个人生涯可选择突破、外线出手或传球。可以跳节、调速或跳至终场，经理还能一次模拟至多 10 轮常规赛。赛后拖动分差曲线定位回合。音效默认关闭，「游戏指南」中可减少动效。
+经理可暂停换人与布置战术，个人生涯可选择突破、外线出手或传球。可以跳节、调速或跳至终场，经理还能连续模拟 10 轮。两种生涯均可点「模拟至常规赛结束」，按现有阵容和战术模拟余下全部常规赛，跳过逐轮训练与临场选择。途中可取消并保留原进度，完成后自动保存。战报显示战绩、排名、净胜分和晋级结果，首轮比赛由你决定何时开始。赛后拖动分差曲线定位回合。音效默认关闭，「游戏指南」中可减少动效。
 
 30 队双循环每队 58 场，NBA 两个赛季包均为东西区各前八晋级，区内每轮单场淘汰，跨区总决赛三局两胜。原创或扩军档按全联盟排名确定席位。赛制、轮换、评分、工资与合同都是游戏规则。
 
-![非官方 NBA 模式使用抽象号码战术板](docs/images/v03-court.png)
+![像素球员与主场队徽](docs/images/v03-alpha2-court.png)
 ![原创联盟像素比赛](docs/images/v03-yba.png)
 ![战报与回合回看](docs/images/v03-result.png)
 
@@ -44,6 +44,8 @@ npm run dev
 ```
 
 打开终端显示的本机网址。运行 `npm test` 检查引擎与赛季逻辑，`npm run build` 进行 TypeScript 检查和静态构建，`npm run preview` 预览构建产物。
+
+两季的 30 支球队都有独立的原创像素队徽。NBA 球员档案默认显示球衣号码。本机可把有权使用的静态照片放在项目根目录的 `portraits.local/` 下，用名单英文原名或游戏内中文姓名命名，例如 `LeBron James.jpg` 或 `勒布朗·詹姆斯.png`。支持 JPG、JPEG、PNG、WebP。添加后重启 `npm run dev`，在「培养签约」中查看。该目录由 Git 忽略，不进入存档和发布构建。请仅在本机启动开发服务，不要把开发端口对外开放。
 
 ## 工程与发布
 

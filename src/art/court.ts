@@ -1,92 +1,129 @@
 import { random, type Team } from '../game/league.ts'
 import type { Event, Input } from '../game/match.ts'
 import { brush } from './pixel.ts'
+import { athlete } from './athlete.ts'
 import { badge } from './badges.ts'
 const mix = (x: number, y: number, t: number) => x + (y - x) * t
 function smooth(x: number) {
   const f = Math.min(1, Math.max(0, x))
   return f * f * (3 - 2 * f)
 }
+// All motion uses a 360 × 240 logical court. Render lines, lettering and the
+// animated layer at the same higher resolution, caching the parquet per team.
+export const density = 3
 const wood = new WeakMap<Team, HTMLCanvasElement>()
 function flooring(team: Team) {
   const cached = wood.get(team)
   if (cached) return cached
   const canvas = document.createElement('canvas')
-  canvas.width = 360
-  canvas.height = 206
-  const c = canvas.getContext('2d')!,
-    { rect: r } = brush(c),
+  canvas.width = 360 * density
+  canvas.height = 206 * density
+  const c = canvas.getContext('2d')!
+  c.scale(density, density)
+  const { rect: r } = brush(c),
     rng = random(54)
-  const dark = '#15132a',
-    white = '#fff5d6'
-  r('#df995a', 0, 33, 360, 173)
-  for (let y = 33; y < 206; y += 4) {
-    for (let x = -rng() * 32; x < 360; x += 32)
-      r(['#e3a466', '#d89457', '#efb071'][Math.floor(rng() * 3)], x, y, 31, 3)
+  const ink = '#171c30',
+    white = '#fffbea'
+  r(ink, 0, 33, 360, 173)
+  r(team.shade, 2, 34, 356, 171)
+  r(team.color, 2, 35, 356, 1)
+  r(team.color, 2, 203, 356, 1)
+  c.save()
+  c.beginPath()
+  c.rect(10, 40, 340, 159)
+  c.clip()
+  for (let y = 40; y < 200; y += 4) {
+    for (let x = -rng() * 30; x < 350; x += 31) {
+      r(['#e9b477', '#e7ae70', '#efba80', '#e5ad72', '#ecb375'][Math.floor(rng() * 5)], x, y, 31, 4)
+      c.fillStyle = '#89503119'
+      c.fillRect(x, y, 31, 0.32)
+      c.fillRect(x, y, 0.32, 4)
+      c.fillStyle = '#fffaca38'
+      c.fillRect(x + 2, y + 1 + rng() * 2, 8 + rng() * 14, 0.3)
+    }
   }
-  // Club paint continues beyond the baselines, with a strip of parquet around the playing area.
-  r(team.shade, 0, 33, 360, 6)
-  r(team.shade, 0, 200, 360, 6)
-  r(team.shade, 0, 38, 9, 162)
-  r(team.shade, 351, 38, 9, 162)
-  for (let step = 0; step < 5; step++) {
-    r(team.color, 15 + 6 * step, 35, 3, 2)
-    r(team.color, 340 - 6 * step, 35, 3, 2)
-    r(team.color, 15 + 6 * step, 202, 3, 2)
-    r(team.color, 340 - 6 * step, 202, 3, 2)
+  // Taller windows reflected in the varnish
+  for (let i = 0; i < 6; i++) {
+    c.fillStyle = '#fff6cf12'
+    c.beginPath()
+    c.moveTo(45 + i * 62, 40)
+    c.lineTo(77 + i * 62, 40)
+    c.lineTo(14 + i * 62, 200)
+    c.lineTo(-18 + i * 62, 200)
+    c.fill()
   }
-  for (const [x, y, w, h] of [
-    [10, 40, 340, 1],
-    [10, 198, 340, 1],
-    [10, 40, 1, 158],
-    [349, 40, 1, 158],
-    [179, 40, 1, 158],
-  ])
-    r(white, x, y, w, h)
-  function ring(x: number, y: number, rad: number, start = 0, end = 2 * Math.PI) {
-    for (let n = start; n <= end; n += 0.009) r(white, x + rad * Math.cos(n), y + rad * Math.sin(n))
+  c.restore()
+  const circle = (x: number, y: number, radius: number, half = false) => {
+    c.beginPath()
+    c.arc(x, y, radius, -Math.PI / 2, half ? Math.PI / 2 : 1.5 * Math.PI)
+    c.stroke()
   }
-  ring(180, 119, 24)
-  c.fillStyle = team.shade
-  c.font = 'italic bold 9px monospace'
-  c.textAlign = 'center'
-  c.fillText('YBA • ' + (team.code ?? 'S' + String(team.id + 1).padStart(2, '0')), 180, 157)
+  c.strokeStyle = white
+  c.lineWidth = 1
+  c.strokeRect(10, 40, 340, 159)
+  c.fillStyle = white
+  c.fillRect(179.5, 40, 1, 159)
+  c.fillStyle = ink
+  c.beginPath()
+  c.arc(180, 119, 24, 0, 2 * Math.PI)
+  c.fill()
+  circle(180, 119, 24)
+  c.strokeStyle = team.color
+  circle(180, 119, 21)
   const logo = document.createElement('canvas')
   logo.width = logo.height = 36
   badge(logo.getContext('2d')!, team)
-  c.globalAlpha = 0.84
+  c.imageSmoothingEnabled = false
   c.drawImage(logo, 162, 101)
-  c.globalAlpha = 1
+  c.fillStyle = ink
+  c.textAlign = 'center'
+  c.font = '900 italic 7px Arial'
+  c.fillText('YBA   /   ' + (team.code ?? 'S' + String(team.id + 1).padStart(2, '0')), 180, 155)
   for (const side of [0, 1]) {
     c.save()
     if (side) {
       c.translate(360, 0)
       c.scale(-1, 1)
     }
-    r(team.shade, 11, 94, 59, 50)
-    r(white, 11, 94, 60, 1)
-    r(white, 11, 144, 60, 1)
-    r(white, 70, 94, 1, 50)
-    c.globalAlpha = 0.16
-    r(team.color, 11, 96, 56, 47)
-    c.globalAlpha = 1
-    for (let marker = 0; marker < 4; marker++) {
-      r(white, 23 + marker * 10, 91, 2, 3)
-      r(white, 23 + marker * 10, 145, 2, 3)
+    c.strokeStyle = white
+    r(team.shade, 11, 95, 59, 48)
+    r('#11152d40', 11, 95, 14, 48)
+    c.strokeRect(10, 94, 60, 50)
+    for (let j = 0; j < 4; j++) {
+      r(white, 23 + j * 10, 91, 1, 3)
+      r(white, 23 + j * 10, 144, 1, 3)
     }
-    ring(23, 119, 12, -Math.PI / 2, Math.PI / 2)
-    ring(70, 119, 20)
-    ring(23, 119, 70, -Math.PI / 2, Math.PI / 2)
-    r(white, 11, 49, 12)
-    r(white, 11, 189, 12)
-    r(dark, 5, 92, 4, 34)
-    r('#dfefff', 9, 82, 5, 31)
-    r('#5a6182', 10, 84, 3, 27)
-    r('#f1f6ff', 18, 99, 8, 9)
-    r('#f04725', 14, 96, 15, 3)
+    circle(23, 119, 12, true)
+    circle(70, 119, 20, true)
+    c.setLineDash([4, 3])
+    c.beginPath()
+    c.arc(70, 119, 20, Math.PI / 2, Math.PI * 1.5)
+    c.stroke()
+    c.setLineDash([])
+    circle(23, 119, 70, true)
+    r(white, 10, 49, 13)
+    r(white, 10, 189, 13)
+    // Backboard, upright, rim and woven net
+    r(ink, 2, 95, 8, 31)
+    r('#939fbe', 4, 98, 3, 22)
+    r(ink, 8, 80, 6, 34)
+    r('#eef6ff', 9, 81, 4, 32)
+    r('#7892a6', 10, 83, 2, 28)
+    r(ink, 13, 95, 5, 4)
+    c.lineWidth = 0.7
+    for (let j = 0; j < 5; j++) {
+      for (const offset of [-1, 1]) {
+        c.beginPath()
+        c.moveTo(17 + 3 * j, 97)
+        c.lineTo(19 + 2 * j + offset * 2, 108)
+        c.stroke()
+      }
+    }
+    r(white, 18, 107, 10)
+    r('#842616', 16, 95, 14, 4)
+    r('#ff5826', 16, 95, 14, 2)
     c.restore()
   }
-
   wood.set(team, canvas)
   return canvas
 }
@@ -94,13 +131,13 @@ function location(e: Event, s: number, i: number) {
   const id = e.units[s][i],
     offense = s === e.side
   const active = id === (offense ? e.shooter : e.guard)
-  const lane = (e.lane - 0.5) * 1.9
+  const lane = (e.lane - 0.5) * 1.7
   let [x, y] = [
-    [129, 119],
-    [90, 58],
-    [87, 174],
-    [58, 79],
-    [52, 152],
+    [135, 119],
+    [105, 69],
+    [105, 177],
+    [51, 82],
+    [53, 158],
   ][i]
   if (active) {
     const radius = e.value === 3 ? 84 : e.finish === '扣篮' ? 10 : 23
@@ -114,7 +151,7 @@ function location(e: Event, s: number, i: number) {
     x += Math.cos(e.lane * 8 + i) * 10
   }
   if (!offense) {
-    x = Math.max(14, x - 13)
+    x = Math.max(18, x - 20)
     y += 8
   }
   if (e.side === 0) x = 360 - x
@@ -128,6 +165,8 @@ export function court(
   teams: Team[],
   previous?: Event,
 ) {
+  c.save()
+  c.setTransform(density, 0, 0, density, 0, 0)
   const { rect: r, line: l, circle: o } = brush(c),
     rng = random(54)
   const { clubs } = input,
@@ -152,26 +191,25 @@ export function court(
         r(tone, x + 5, y - 2, 1, 6)
       }
     }
+  r('#0b0c2873', 0, 0, 360, 26)
   r(home.shade, 0, 26, 360, 7)
   for (let x = 0; x < 360; x += 8) r(home.color, x + t * 8, 28, 5, 2)
   r(dark, 123, 3, 114, 27)
   r(home.color, 123, 3, 114)
   r('#060918', 126, 6, 108, 20)
-  c.font = 'bold 10px monospace'
   c.textAlign = 'center'
-  c.fillStyle = scored ? home.color : white
   const score = t >= 0.82 ? e.score : (previous?.score ?? [0, 0])
-  c.fillText(
-    scored
-      ? '★  +' + e.value + '  ★'
-      : score[0] + '   ' + (e.q > 4 ? 'OT' : 'Q' + e.q) + '   ' + score[1],
-    180,
-    19,
-  )
-  c.drawImage(flooring(home), 0, 0)
-  const markers =
-    clubs.some((id) => teams[id].code) ||
-    rosters.some((unit) => unit.some((p) => p.uid.startsWith('nba')))
+  c.font = '900 12px Arial, sans-serif'
+  for (const side of [0, 1]) {
+    const x = side ? 214 : 146
+    c.fillStyle = scored && side === e.side ? '#d5ff51' : white
+    c.fillText(String(score[side]), x, 21)
+    r(side ? away.color : home.color, x - 10, 24, 20, 1)
+  }
+  c.font = 'bold 9px Arial, sans-serif'
+  c.fillStyle = scored ? '#d5ff51' : '#aabad1'
+  c.fillText(scored ? '+' + e.value : e.q > 4 ? 'OT' : 'Q' + e.q, 180, 19)
+  c.drawImage(flooring(home), 0, 0, 360, 206)
   for (const side of [0, 1]) {
     const team = teams[clubs[side]]
     r(team.shade, side * 180, 206, 180, 4)
@@ -180,24 +218,21 @@ export function court(
       if (e.units[side].includes(id)) return
       const x = side === 0 ? 28 + j * 19 : 330 - j * 19,
         y = 220 + (scored && side === e.side ? Math.round(Math.sin(t * 48 + j) * 4) : 0)
-      if (markers) {
-        r(team.shade, x - 5, y - 1, 16, 15)
-        r(team.color, x - 5, y - 1, 16, 2)
-        c.fillStyle = white
-        c.font = 'bold 8px monospace'
-        c.fillText(String(p.number), x + 3, y + 11)
-        j++
-        return
-      }
-      r('#a86847', x, y, 6, 6)
-      r(dark, x, y - 2, 6, 3)
-      r(team.color, x - 2, y + 6, 10, 9)
+      r('#323857', x - 4, 225, 14, 13)
+      r('#101224', x - 3, 226, 12, 10)
+      r(['#dd9069', '#975b41', '#ffc28c'][j % 3], x, y, 6, 6)
+      r('#080e18', x, y - 2, 6, 3)
+      r('#100e19', x + 1, y + 2, 1, 1)
+      r('#100e19', x + 4, y + 2, 1, 1)
+      r(side ? white : '#17182b', x - 2, y + 6, 10, 9)
+      r(team.color, x - 3, y + 6, 1, 9)
+      r(team.color, x + 8, y + 6, 1, 9)
       if (scored && side === e.side) {
         l('#d2885b', x - 6, y - 3, x - 3, y + 7, 2)
         l('#d2885b', x + 11, y - 3, x + 8, y + 7, 2)
       }
-      c.fillStyle = dark
-      c.font = 'bold 7px monospace'
+      c.fillStyle = side ? dark : white
+      c.font = '900 7px Arial'
       c.fillText(String(p.number), x + 3, y + 13)
       j++
     })
@@ -233,8 +268,8 @@ export function court(
   l(home.shade, -8, 3, -15, -4 + Math.sin(t * 16) * 5, 3)
   l(home.shade, 7, 3, 14, -4 + Math.sin(t * 16) * 5, 3)
   c.restore()
-  const hoop = e.side === 0 ? 338 : 22
-  const moves: { x: number; y: number; s: number; id: number; jump: number }[] = []
+  const hoop = e.side === 0 ? 337 : 23
+  const moves: { x: number; y: number; s: number; id: number; jump: number; stride: number }[] = []
   for (const [s, unit] of e.units.entries())
     unit.forEach((id, i) => {
       const point = location(e, s, i)
@@ -249,7 +284,7 @@ export function court(
         shooter = attack && id === e.shooter,
         guard = !attack && id === e.guard
       const rebounder = s === (e.retained ? e.side : 1 - e.side) && id === e.rebound
-      const move = smooth(t / (shooter ? 0.57 : 0.62))
+      const move = smooth(t / (shooter ? 0.53 : 0.62))
       const run = Math.sin(move * Math.PI)
       const x =
         mix(prior.x, point.x, move) +
@@ -261,99 +296,83 @@ export function court(
             (shooter && e.finish === '扣篮' ? 16 : guard && e.action === 'block' ? 13 : 8)
           : 0
       moves.push({
-        x,
-        y,
+        x: Math.max(16, Math.min(344, x)),
+        y: Math.max(65, Math.min(197, y)),
+        stride: Math.sin(t * 39 + i * 2 + s) * Math.min(1, run * 2),
         s,
         id,
         jump: leap + (rebounder ? Math.sin(Math.PI * smooth((t - 0.83) / 0.17)) * 6 : 0),
       })
     })
-  // Keep the tactical markers legible when screeners and defenders converge.
-  // Work only in render coordinates, never change the event or its outcome.
-  for (let pass = 0; pass < 3; pass++)
+  // Foot positions stay in simulation space. Separate close bodies in the view only.
+  for (let pass = 0; pass < 5; pass++)
     for (let i = 0; i < moves.length; i++)
       for (let j = i + 1; j < moves.length; j++) {
         const a = moves[i],
           b = moves[j]
         const dx = b.x - a.x,
-          dy = b.y - a.y
+          dy = (b.y - a.y) * 0.68
         const distance = Math.hypot(dx, dy)
-        if (distance >= 21) continue
-        const offset = (21 - distance) / 2
+        if (distance >= 20) continue
+        const offset = (20 - distance) / 2
         const x = distance ? (offset * dx) / distance : offset
         const y = distance ? (offset * dy) / distance : 0
-        a.x = Math.max(12, Math.min(348, a.x - x))
-        b.x = Math.max(12, Math.min(348, b.x + x))
-        a.y = Math.max(54, Math.min(205, a.y - y))
-        b.y = Math.max(54, Math.min(205, b.y + y))
+        a.x = Math.max(16, Math.min(344, a.x - x))
+        b.x = Math.max(16, Math.min(344, b.x + x))
+        a.y = Math.max(65, Math.min(197, a.y - y))
+        b.y = Math.max(65, Math.min(197, b.y + y))
       }
+  const pass = smooth((t - 0.24) / 0.19),
+    flight = smooth((t - 0.6) / 0.22)
+  const bounce = t < 0.24 || (t > 0.43 && t < 0.54) ? Math.abs(Math.sin(t * 43)) * 11 : 0
+  const release = smooth((t - 0.5) / 0.1) * (1 - smooth((t - 0.65) / 0.14))
   moves.sort((a, b) => a.y - b.y)
-  for (const { x, y, s, id, jump } of moves) {
+  for (const { x, y, s, id, jump, stride } of moves) {
     const team = teams[clubs[s]],
-      player = rosters[s][id],
-      skin = ['#efaa71', '#d78251', '#9d563a', '#713824'][player.skin]
-    const shooter = id === e.shooter && e.side === s,
-      guard = id === e.guard && e.side !== s
-    const direction = s === 0 ? 1 : -1
-    const gait = Math.round(Math.sin(t * 32 + id) * Math.max(0, 1 - t * 1.5) * 4)
-    const uniform = s === 0 ? team.color : white
+      player = rosters[s][id]
+    const offense = e.side === s,
+      shooter = offense && id === e.shooter
+    const guard = !offense && id === e.guard
+    const handler = offense && id === (e.passer >= 0 && t < 0.33 ? e.passer : e.shooter) && t < 0.6
     c.save()
-    c.translate(Math.round(x), Math.round(y))
-    r('#ae6848', -7, 0, 15, 2)
-    c.translate(0, -Math.round(jump))
-    if (markers) {
-      // Abstract tactical markers, independent of anyone's appearance.
-      o(dark, 0, -11, 10)
-      o(team.color, 0, -11, 9)
-      if (s === 1) o(dark, 0, -11, 7)
-      if (shooter) {
-        r(dark, -5, -29, 11, 4)
-        r('#d6ff58', -4, -28, 9, 2)
-        r('#d6ff58', -2, -26, 5, 2)
-      } else if (guard) {
-        r(dark, -5, -26, 11, 4)
-        r('#ff8247', -4, -25, 9, 2)
-      }
-      c.fillStyle = s === 0 ? dark : white
-      c.font = 'bold 9px monospace'
-      c.textAlign = 'center'
-      c.fillText(String(player.number), 0, -8)
-      c.restore()
-      continue
+    c.translate(Math.round(x * density) / density, Math.round(y * density) / density)
+    c.fillStyle = '#24122a45'
+    c.beginPath()
+    c.ellipse(0, 0, 10, 2.6, 0, 0, 2 * Math.PI)
+    c.fill()
+    if (handler || (shooter && t >= 0.6)) {
+      c.strokeStyle = '#10271d'
+      c.lineWidth = 2.5
+      c.beginPath()
+      c.ellipse(0, 0, 11, 3.4, 0, 0, 2 * Math.PI)
+      c.stroke()
+      c.strokeStyle = '#d5ff51'
+      c.lineWidth = 1.5
+      c.stroke()
     }
-    for (const side of [-1, 1]) {
-      const step = gait * side
-      l(skin, side * 3, -7, side * 3 + step, -3, 2)
-      r(dark, side * 3 + step - 1, -2, 4, 2)
-      r(white, side * 3 + step - 1, -3, 4, 1)
-      const arm = jump > 1 ? -22 : guard ? -14 : shooter ? -10 : -8 + step
-      l(dark, side * 5, -14, side * (guard ? 9 : 6), arm, 3)
-      l(skin, side * 5, -14, side * (guard ? 9 : 6), arm, 2)
-    }
-    r(dark, -5, -15, 11, 10)
-    r(uniform, -4, -14, 9, 7)
-    r(team.shade, -4, -8, 9, 2)
-    if (team.kit === 1) r(team.shade, -4, -14, 9, 1)
-    if (team.kit === 2) {
-      r(team.shade, -4, -14, 1, 7)
-      r(team.shade, 4, -14, 1, 7)
-    }
-    r(dark, -4, -22, 9, 8)
-    r(skin, -3, -20, 7, 6)
-    r(dark, -4, -22, 9, player.hair === 2 ? 1 : 3)
-    if (player.hair === 1) {
-      o(dark, -3, -22, 2)
-      o(dark, 1, -23, 3)
-      o(dark, 4, -22, 2)
-    }
-    r(dark, direction * 2, -18, 1, 2)
-    c.font = 'bold 6px monospace'
-    c.fillStyle = dark
-    c.fillText(String(player.number), 1, -8)
-    if (shooter) {
-      r(dark, -3, -30, 7, 3)
-      r('#d6ff58', -2, -30, 5, 2)
-      r('#d6ff58', -1, -28, 3, 2)
+    c.translate(0, -jump)
+    // Generic models are assigned by lineup slot, never by the real player's identity.
+    const model = (e.units[s].indexOf(id) + s * 2) % 5
+    athlete(c, team, {
+      home: s === 0,
+      number: player.number,
+      stride,
+      jump,
+      defense: !offense,
+      contest: guard,
+      release: shooter && e.action !== 'steal' ? release : 0,
+      handle: handler ? bounce / 11 : -1,
+      screen: offense && id === e.screen,
+      skin: player.uid.startsWith('nba')
+        ? ['#cf8556', '#f1b285', '#a75f43', '#86432c', '#d48459'][model]
+        : ['#efaa71', '#d78251', '#9d563a', '#713824'][player.skin],
+      hair: player.uid.startsWith('nba') ? [0, 2, 1, 0, 2][model] : player.hair,
+    })
+    if (handler || (shooter && t >= 0.6)) {
+      r(dark, -5, -39, 10, 4)
+      r(dark, -3, -35, 6, 2)
+      r('#d6ff58', -4, -38, 8, 2)
+      r('#d6ff58', -2, -36, 4, 2)
     }
     c.restore()
   }
@@ -363,15 +382,16 @@ export function court(
   const strip = e.action === 'steal' || e.action === 'block'
   const guard = find(1 - e.side, e.guard)
   const target = strip
-    ? { x: guard.x, y: guard.y - guard.jump - (e.action === 'block' ? 21 : 10) }
+    ? { x: guard.x, y: guard.y - guard.jump - (e.action === 'block' ? 30 : 16) }
     : { x: hoop, y: 96 }
-  const pass = smooth((t - 0.24) / 0.19),
-    flight = smooth((t - 0.6) / 0.22)
-  const bounce = t < 0.24 || (t > 0.43 && t < 0.54) ? Math.abs(Math.sin(t * 43)) * 9 : 0
-  let x = mix(mix(from.x, shooter.x, pass) + (e.side ? -6 : 6), target.x, flight)
+  let x = mix(mix(from.x, shooter.x, pass) + (e.side ? -9 : 9), target.x, flight)
   let y =
     mix(
-      mix(from.y, shooter.y, pass) - 12 - shooter.jump + bounce - 8 * smooth((t - 0.53) / 0.07),
+      mix(from.y, shooter.y, pass) -
+        15 -
+        (t < 0.6 ? shooter.jump : e.finish === '扣篮' ? 16 : 8) +
+        bounce -
+        (e.action === 'steal' ? 0 : 16 * smooth((t - 0.5) / 0.1)),
       target.y,
       flight,
     ) -
@@ -380,7 +400,7 @@ export function court(
     const reb = find(e.retained ? e.side : 1 - e.side, e.rebound),
       u = smooth((t - 0.82) / 0.18)
     x = mix(x, reb.x, u)
-    y = mix(y, reb.y - 15, u) - Math.sin(u * Math.PI) * 13
+    y = mix(y, reb.y - reb.jump - 16, u) - Math.sin(u * Math.PI) * 13
   }
   if (e.action === 'score' && t >= 0.82) {
     const pop = smooth((t - 0.82) / 0.18)
@@ -397,7 +417,14 @@ export function court(
     c.font = 'bold 12px monospace'
     c.fillText('+' + e.value, hoop, 73 - 40 * (t - 0.82))
   }
-  o(dark, x, y, 4)
-  o('#ff7626', x, y, 3)
-  l('#832e17', x - 2, y - 2, x + 2, y + 2)
+  c.translate(x, y)
+  c.scale(0.5, 0.5)
+  o('#391e24', 0, 0, 9)
+  o('#ff691e', 0, 0, 7)
+  o('#ff9b29', -1, -1, 6)
+  c.rotate(t * 12)
+  l('#732616', -7, 0, 7, 0, 2)
+  l('#732616', 0, -7, 0, 7, 2)
+  r(white, -4, -4, 2, 2)
+  c.restore()
 }

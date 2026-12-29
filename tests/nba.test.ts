@@ -5,6 +5,7 @@ import { positions } from '../src/game/league.ts'
 import { cap, payroll } from '../src/game/people.ts'
 import {
   createCareer,
+  advanceRegular,
   encodeCareer,
   finals,
   matchInput,
@@ -123,4 +124,24 @@ test('original options still complete and survive compact saves', () => {
     while (nextPairs(c).length) c = playRound(c).career
     assert.ok(finals(readCareer(encodeCareer(c))).champion >= 0)
   }
+})
+
+test('fast-forward saves all 870 games and leaves the 16-team first round unplayed', () => {
+  const end = advanceRegular(createCareer('GM', 22, 917, nba()))
+  const restored = readCareer(encodeCareer(end))
+  assert.equal(restored.rounds.length, 58)
+  assert.equal(restored.rounds.flat().length, 870)
+  assert.deepEqual(restored.totals, end.totals)
+  const bracket = nextPairs(restored)
+  assert.deepEqual(bracket, nextPairs(end))
+  for (const conf of ['东区', '西区']) {
+    const seeds = standings(restored)
+      .filter((row) => restored.league[row.id].conference === conf)
+      .map((row) => row.id)
+    assert.deepEqual(
+      bracket.filter(([a]) => restored.league[a].conference === conf),
+      seeds.slice(0, 4).map((id, i) => [id, seeds[7 - i]]),
+    )
+  }
+  assert.equal(playRound(restored).career.rounds.length, 59)
 })
