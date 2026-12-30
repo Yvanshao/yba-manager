@@ -1,0 +1,896 @@
+import { random } from '../game/league.ts'
+import { cards, type Effect, type Card, type Choice } from './cards.ts'
+
+export const eras = [
+  ['古典', '1964', '无三分线 · 远投只值两分'],
+  ['黄金', '1986', '禁区肉搏 · 强突消耗更多体力'],
+  ['现代', '2016', '空间篮球 · 空位三分更准'],
+  ['未来', '2048', '极远弧线 · 超远出手可拿四分'],
+]
+export const origins = ['落选后卫', '街球场主', '豪门替补', '伤愈老将']
+export const systems = [
+  ['破晓协议', '你负责赢下位置，我负责把冷板凳锯了。', '加练或团队配合'],
+  ['混沌来信', '把正常生活留给平行世界的你。', '夜场探索或打破常规'],
+  ['明日档案', '我看过结局。你改得越多，我记得越少。', '研究比赛或拿下胜利'],
+]
+export const talents = [
+  ['绝对球感', '摆脱盯防，突破更稳'],
+  ['弹簧腿', '解锁起跳暴扣，提高冲筐命中率'],
+  ['舞池重心', '能用舞步化解夜场危机'],
+  ['无限续航', '体力消耗减半'],
+  ['看台人脉', '媒体与经纪事件可用人脉干预'],
+  ['超远准星', '提升远投命中率'],
+  ['读秒视野', '队友接到你的传球后命中率提高'],
+  ['未来记忆', '关键球命中更稳，改变历史后逐渐失准'],
+  ['节奏欺诈师', '球感与舞步融合，破包夹时有优势'],
+  ['全场火力', '耐力与准星融合，远投无视疲劳'],
+]
+export const names = { coach: '梁策', rival: '路野', agent: '林鹿', mascot: '大橘' }
+export const people = ['coach', 'rival', 'agent', 'mascot'] as const
+export const labels = {
+  skill: '球技',
+  health: '健康',
+  mind: '心态',
+  role: '队内地位',
+  cash: '资金',
+  fame: '声望',
+  ...names,
+}
+export const length = 60
+const counters = ['training', 'party', 'study', 'teamplay', 'rebellion'] as const
+type NPC = (typeof people)[number]
+type Values = Required<Effect>
+export type Start = { seed: number; name: string; era: number; origin: number; system: number }
+export type Action =
+  | 'left'
+  | 'right'
+  | 'special'
+  | 'draw'
+  | 'tactic'
+  | 'invite'
+  | 'audition'
+  | 'buy'
+  | 'rest'
+  | 'retire'
+type Option = { choice: Choice; cost?: number; style?: 'drive' | 'long' | 'dish' | 'trick' }
+type Note = { turn: number; title: string; choice: string; result: string; changes: string[] }
+export type Life = {
+  start: Start
+  turn: number
+  era: number
+  origin: number
+  system: number
+  age: number
+  height: number
+  team: string
+  v: Values
+  memory: Record<NPC, string>
+  log: Note[]
+  moves: Action[]
+  seen: string[]
+  skills: number[]
+  tickets: number
+  focus: number
+  level: number
+  progress: number
+  wins: number
+  titles: number
+  seasonWins: number
+  flags: string[]
+  achievements: string[]
+  card: Card
+  ending: string
+}
+const clamp = (n: number) => Math.max(0, Math.min(100, n))
+const pick = <T>(arr: T[], roll: number) => arr[Math.floor(roll * arr.length)]
+const flip = (s: Life, salt: number) =>
+  random((s.start.seed ^ Math.imul(s.turn + 5, 0x9e3779b1) ^ Math.imul(salt, 0x85ebca6b)) >>> 0)()
+const add = (list: string[], value: string) => {
+  if (!list.includes(value)) list.push(value)
+}
+export function year(s: Life) {
+  return Math.floor(Math.min(s.turn, length - 1) / 12)
+}
+export function status(s: Life) {
+  return s.v.role >= 78 ? '球队核心' : s.v.role >= 55 ? '首发' : s.v.role >= 30 ? '轮换' : '替补'
+}
+const initial: Card = {
+  id: 'start',
+  title: '名单上没有你',
+  face: 'coach',
+  text: '梁策刚划掉你的名字。离名单封存还有十分钟，路野把球扔给你。身后的猫头吉祥物却喊出了你上一世的名字。',
+  left: [
+    '找路野单挑',
+    { skill: 2, rival: 8, role: 7, health: -6, training: 1 },
+    '你扛住了最后一次背打。路野替你把名字写了回去。',
+  ],
+  right: [
+    '追上那只猫',
+    { mascot: 20, study: 1, role: -3, mind: 8 },
+    '大橘塞给你一张未来的门票。上面写着你的退役日期。',
+  ],
+}
+export function birth(start: Start): Life {
+  const rng = random(start.seed)
+  const roll = (n: number) => Math.floor(rng() * n)
+  const choose = (v: number, n: number) => (v === -1 ? roll(n) : v)
+  const era = choose(start.era, 4),
+    origin = choose(start.origin, 4),
+    system = choose(start.system, 3)
+  const v: Values = {
+    skill: [49, 56, 53, 67][origin] + roll(8),
+    health: (origin === 3 ? 47 : 75) + roll(17),
+    mind: 53 + roll(21),
+    fame: [5, 26, 13, 38][origin],
+    role: [22, 18, 34, 42][origin],
+    cash: [5, 11, 29, 43][origin] + roll(10),
+    coach: 28 + roll(18),
+    rival: 14 + roll(20),
+    agent: 24 + roll(19),
+    mascot: 18 + roll(20),
+    training: 0,
+    party: 0,
+    study: 0,
+    teamplay: 0,
+    rebellion: 0,
+  }
+  const card = {
+    ...initial,
+    text:
+      [
+        '试训名单里，只有你的名字被划掉了。',
+        '街头赛的录像被质疑造假，梁策不给你上场。',
+        '老板的侄子抢走了你的轮换名额。',
+        '体检报告上写着「不建议再打职业比赛」。',
+      ][origin] + '路野把球扔给你，让你当场证明自己。身后的猫头吉祥物却喊出了你上一世的名字。',
+  }
+  return {
+    start,
+    turn: 0,
+    era,
+    origin,
+    system,
+    age: (origin === 3 ? 31 : 18) + roll(4),
+    height: (origin === 0 ? 178 : 188) + roll(15),
+    team: pick(['雾港飞鱼', '白川夜航', '山城烈风', '东洲彗星'], rng()),
+    v,
+    memory: {
+      coach: '要你先证明防守。',
+      rival: '把你当作下一个对手。',
+      agent: '等你的第一段比赛录像。',
+      mascot: '好像以前见过你。',
+    },
+    log: [],
+    moves: [],
+    seen: [],
+    skills: [roll(8)],
+    tickets: 1,
+    focus: 2,
+    level: 1,
+    progress: 0,
+    wins: 0,
+    titles: 0,
+    seasonWins: 0,
+    flags: [],
+    achievements: [],
+    card,
+    ending: '',
+  }
+}
+const secret: Card[] = [
+  {
+    id: 'ticket',
+    face: 'mascot',
+    title: '票根上的第二排字',
+    text: '那张旧票在灯下现出一行小字。「替我签一份试训合同，我告诉你上一次是怎么输的。」大橘已经在申请表按下爪印。',
+    left: [
+      '替猫报名',
+      { mascot: 23, coach: -8, rebellion: 1 },
+      '梁策给了它十分钟。你多了一个会投篮的竞争者。',
+    ],
+    right: [
+      '只问那场球',
+      { study: 1, skill: 3, mascot: -8 },
+      '你记下了对方的战术。大橘收回门票，撕得很慢。',
+    ],
+  },
+  {
+    id: 'contract',
+    face: 'coach',
+    title: '一人一猫，一个位置',
+    text: '大橘的试训命中率超过了你。梁策提出共用一个轮换名额，林鹿把一份双人合同推过来。',
+    left: [
+      '签双人合同',
+      { role: -10, mascot: 20, teamplay: 1 },
+      '你分出半个位置，也多了一个能在决胜球接你传球的队友。',
+    ],
+    right: [
+      '要求公平单挑',
+      { health: -9, skill: 4, role: 7, mascot: -16 },
+      '你赢下位置。大橘把合影剪成了两半。',
+    ],
+  },
+  {
+    id: 'presscat',
+    face: 'agent',
+    title: '赛后采访只给猫',
+    text: '报纸把胜利归给大橘。林鹿说现在只要愿意穿上同款头套，你们的代言就有着落。',
+    left: [
+      '戴上备用猫头',
+      { cash: 18, fame: 12, mind: -5, mascot: 8 },
+      '第二天，孩子们穿着你的号码，戴着它的耳朵。',
+    ],
+    right: [
+      '公布配合手册',
+      { teamplay: 1, coach: 9, skill: 2 },
+      '联盟开始研究人猫挡拆。你第一次收到了执教邀请。',
+    ],
+  },
+  {
+    id: 'dance',
+    face: 'night',
+    title: '脚踝没有撒谎',
+    text: '你又一次在舞池打烊后留下。清洁工关掉音乐，用拖把守住你的突破路线。这是他失传的交叉步。',
+    left: [
+      '学到天亮',
+      { party: 1, health: -12, skill: 3 },
+      '你学会在拍子之间变向。下一次防守者先动了。',
+    ],
+    right: [
+      '给他租间舞房',
+      { cash: -8, fame: 9, agent: 10 },
+      '舞房挂上你的名字。林鹿说，场外的第一笔生意开张了。',
+    ],
+  },
+  {
+    id: 'dance2',
+    face: 'night',
+    title: '违例还是舞步',
+    text: '裁判组第一次逐帧检查你的脚步。路野主动要求出庭示范，他在等你点头。',
+    left: [
+      '和路野一起演示',
+      { rival: 15, fame: 16, teamplay: 1 },
+      '两个人跳完了整套动作。裁判承认中枢脚没动。',
+    ],
+    right: [
+      '保密，接受禁赛',
+      { role: -8, skill: 3, mind: 9 },
+      '你没有交出秘密，下一周都在关门训练。',
+    ],
+  },
+  {
+    id: 'rivalry',
+    face: 'rival',
+    title: '抽屉里的战术本',
+    text: '路野把你们每次交手都画了下来。他说自己也梦见过另一种人生。封底是一张联合训练邀请。',
+    left: [
+      '一起拆解弱点',
+      { study: 1, skill: 4, rival: 13, health: -6 },
+      '他开始为你挡人。紧要关头可以把最后一攻交给他。',
+    ],
+    right: [
+      '拿走最后一页',
+      { rebellion: 1, rival: -20, skill: 5 },
+      '你偷走了他最得意的招式，也失去了搭档。',
+    ],
+  },
+  {
+    id: 'revolt',
+    face: 'system',
+    title: '系统申请辞职',
+    text: '第三次改写安排后，系统发来一封辞职信。下方的小字写着「挽留费可议」。',
+    left: ['批准离职', { mind: 18, rebellion: 1 }, '任务奖励停止了。你的技能还在，接下来靠自己。'],
+    right: [
+      '让它当助教',
+      { study: 1, coach: -7 },
+      '系统不再装神，开始兢兢业业给你剪录像。获得两张技能券。',
+    ],
+  },
+  {
+    id: 'hurt',
+    face: 'team',
+    title: '最后一卷绷带',
+    text: '队医把护膝收了起来。你可以休息，也可以赌一把康复师的新疗法。',
+    left: ['休息到复查', { health: 32, role: -7, mind: 6 }, '椅子坐得有点凉，膝盖第一次没疼。'],
+    right: ['预约私人康复', { cash: -8, health: 38, agent: 3 }, '你重新起跳，脚下的地板很结实。'],
+  },
+  {
+    id: 'phone',
+    face: 'agent',
+    title: '两份相反的邀请',
+    text: '林鹿把两份合同铺在地上。冠军队只给替补，却有最好的陪练。垫底队愿意让你直接打首发。',
+    left: [
+      '去强队当替补',
+      { role: -18, skill: 5, agent: 12 },
+      '冠军戒指在别人手上。你决定从替补席靠近它。',
+    ],
+    right: [
+      '给弱队当队长',
+      { role: 24, fame: 9, coach: 8 },
+      '更衣室里最靠窗的柜子给了你，全队也在等你拿主意。',
+    ],
+  },
+  {
+    id: 'glitch',
+    face: 'system',
+    title: '今天禁止运球',
+    text: '睡醒后所有人坚称篮球不能落地。你翻遍了规则书，只有自己还记得那种声音。',
+    left: [
+      '发明运球',
+      { rebellion: 1, fame: 17, coach: -8 },
+      '球落地弹了回来。全馆起立，联盟连夜成立运球委员会。',
+    ],
+    right: [
+      '训练空中接力',
+      { skill: 4, teamplay: 1, coach: 9 },
+      '球在五个人手里流转。直到决赛日，联盟仍然禁止带球跑。',
+    ],
+  },
+  {
+    id: 'coachChange',
+    face: 'coach',
+    title: '教练席换了人',
+    text: '梁策下课。临时教练把你的持球战术全部划掉，要求你只做掩护。梁策发来一条没有署名的告别短信。',
+    left: [
+      '改练无球',
+      { teamplay: 1, skill: 2, role: 9, coach: -6 },
+      '你适应了新体系，队友会更积极地回传。',
+    ],
+    right: [
+      '向管理层请愿',
+      { rebellion: 1, role: -9, coach: 18 },
+      '梁策成为私人教练。更衣室的空气有点冷。',
+    ],
+  },
+]
+
+function flag(s: Life, f: string) {
+  return s.flags.includes(f)
+}
+export function gameContext(s: Life) {
+  const big = s.turn % 12 === 11
+  const final = big && s.seasonWins >= 1
+  const defense = pick(['包夹持球人', '收缩禁区', '扑防外线', '换防慢了一拍'], flip(s, 17))
+  const down = pick(s.era === 0 ? [0, 1, 2] : [0, 1, 2, 2, 3], flip(s, 32))
+  const shot = s.era === 0 ? 2 : s.era === 3 ? 4 : 3
+  const teammate = flag(s, 'duo') ? '大橘' : flag(s, 'friends') ? '路野' : '队友阿远'
+  const open =
+    (flag(s, 'motion') && flip(s, 93) < 0.23) || defense === '包夹持球人' || flip(s, 72) < 0.28
+  const score = 72 + Math.floor(flip(s, 29) * 32)
+  return { final, big, defense, down, shot, teammate, open, score }
+}
+function match(s: Life): Card {
+  const { final, big, defense, down, shot, teammate, open, score } = gameContext(s)
+  return {
+    id: 'game',
+    face: 'game',
+    title: final ? '冠军之夜' : big ? '保级生死战' : s.turn % 12 === 7 ? '季后赛门票' : '揭幕战',
+    text:
+      score +
+      ' 比 ' +
+      (score + down) +
+      '，还剩 ' +
+      (5 + Math.floor(flip(s, 36) * 12)) +
+      ' 秒。对手' +
+      defense +
+      '，' +
+      teammate +
+      (open ? '在底角无人盯防。' : '被贴身盯住。') +
+      (s.era === 0
+        ? '这个年代没有三分。'
+        : s.era === 3
+          ? '越过远弧能拿四分。'
+          : '你站在三分线外。'),
+    left: [
+      flag(s, 'noBounce')
+        ? '空中接力 · 2 分'
+        : s.skills.includes(1)
+          ? '起跳暴扣 · 2 分'
+          : '杀进禁区 · 2 分',
+      {},
+      '',
+    ],
+    right: ['后撤远投 · ' + shot + ' 分', {}, ''],
+  }
+}
+function deal(s: Life): Card {
+  if (s.turn % 4 === 3) return match(s)
+  const { v, seen } = s
+  if (s.turn === 56 && flag(s, 'ticket'))
+    return {
+      id: 'deadline',
+      title: '那张门票，今天到期',
+      face: 'mascot',
+      text: '还记得试训那天，大橘给你的门票吗？票上印的退役日期就是今天。更离谱的是，背面还有你上一世的亲笔签名。',
+      left: [
+        '把票撕了，继续打',
+        { role: 8, mind: 10, rebellion: 1 },
+        '你第一次没照旧剧本走。看台上的另一个你起身鼓掌。',
+      ],
+      right: [
+        '改签为球员兼教练',
+        { coach: 14, study: 1, role: -7 },
+        '你在退役申请上多添了四个字。最后一战，由你来画战术。',
+      ],
+    }
+  const rules: Record<string, boolean> = {
+    ticket: flag(s, 'ticket') && s.turn >= 2,
+    contract: flag(s, 'trial') && s.turn >= 5,
+    presscat: flag(s, 'duo') && s.wins >= 1,
+    dance: v.party >= 2,
+    dance2: flag(s, 'dancer') && v.skill > 55,
+    rivalry: v.rival >= 57,
+    revolt: v.rebellion >= 3,
+    hurt: v.health < 29,
+    phone: s.turn > 10 && v.agent >= 42,
+    glitch: s.turn > 7 && flip(s, 303) < 0.045,
+    coachChange: s.turn >= 24 && (v.coach < 45 || s.wins < 4),
+  }
+  const unlocked = secret.filter((c) => rules[c.id] && !seen.includes(c.id))
+  if (unlocked.length && (!secret.some((c) => c.id === seen.at(-1)) || flip(s, 86) > 0.65))
+    return pick(unlocked, flip(s, 2))
+  const eligible = cards.filter(
+    (c) => (!c.eras || c.eras.includes(s.era)) && !seen.slice(-12).includes(c.id),
+  )
+  const fresh = eligible.filter((c) => !seen.includes(c.id))
+  const drawn = pick(fresh.length ? fresh : eligible, flip(s, 8))
+  if (drawn.face === 'coach' && (flag(s, 'motion') || flag(s, 'mentor')))
+    return {
+      ...drawn,
+      text: drawn.text.replaceAll('梁策', '新教练'),
+      left: [drawn.left[0], drawn.left[1], drawn.left[2].replaceAll('梁策', '新教练')],
+      right: [drawn.right[0], drawn.right[1], drawn.right[2].replaceAll('梁策', '新教练')],
+    }
+  return drawn
+}
+const option = (text: string, e: Effect, result: string, cost = 0): Option => ({
+  choice: [text, e, result],
+  cost,
+})
+export function special(s: Life): Option | undefined {
+  const { v, card, skills } = s
+  if (card.id === 'game') {
+    const { teammate } = gameContext(s)
+    return {
+      choice: ['分球给' + teammate + ' · ' + gameContext(s).shot + ' 分', {}, ''],
+      style: 'dish',
+    }
+  }
+  if (card.id === 'start')
+    return option(
+      '倒转十分钟，抢先入场',
+      { role: 12, study: 1, coach: 8 },
+      '你在试训开始前就站到了场上。梁策没法抹掉你的得分。',
+      1,
+    )
+  if (card.id === 'contract' && v.mascot >= 60)
+    return option(
+      '请大橘改打中锋',
+      { mascot: 8, coach: 8, role: 9 },
+      '你们在训练中跑出了人猫挡拆。两份合同都获批。',
+      1,
+    )
+  if (card.id === 'contract') return
+  if (card.face === 'night' && skills.includes(2))
+    return option(
+      '舞池重心 · 现场教课',
+      { party: 1, cash: 8, fame: 9 },
+      '你把脚步变成了一份兼职。',
+      1,
+    )
+  if (
+    ['team', 'coach', 'rival', 'street'].includes(card.face) &&
+    (skills.includes(0) || skills.includes(1))
+  )
+    return option(
+      '用招牌动作赢下一对一',
+      { health: -3, role: 7, skill: 2, rival: 5 },
+      '回合只用了三秒。有人开始模仿你的动作。',
+      1,
+    )
+  if (card.face === 'agent' && (skills.includes(4) || v.agent >= 52))
+    return option('请林鹿重新谈判', { cash: 10, fame: 6, agent: 4 }, '林鹿谈下了保底分成。', 1)
+  if (card.face === 'coach' && v.coach >= 52 && !flag(s, 'motion') && !flag(s, 'mentor'))
+    return option(
+      '让梁策替你担保',
+      { role: 10, coach: -4 },
+      '他为你留了一个位置，这份人情迟早要还。',
+    )
+  if (s.focus > 0 && !flag(s, 'quit') && !major(s))
+    return option(
+      '命运干预 · 抽身加练',
+      { training: 1, health: 5, skill: 2, mind: 5 },
+      '世界继续喧哗。你独占了一整晚的球馆。',
+      1,
+    )
+}
+// Only known intents reach the rules engine. Input is never executed or saved.
+export function interpret(text: string): Action | undefined {
+  if (/作弊|无限|修改|属性|数值|拉满|直接夺冠|\d/.test(text)) return
+  if (/吉祥物|大橘|猫头/.test(text) && /试训|入队|签|训练/.test(text)) return 'audition'
+  if (/路野|宿敌/.test(text) && /训练|练球|加练|一起/.test(text)) return 'invite'
+  if (/五外|战术|空间|跑位/.test(text)) return 'tactic'
+  if (/收购|投资|入股/.test(text)) return 'buy'
+  if (/假退役/.test(text)) return 'retire'
+  if (/休息|睡觉|理疗/.test(text)) return 'rest'
+}
+function initiative(s: Life, act: Action): Option | undefined {
+  const v = s.v
+  if (s.card.id === 'game') {
+    if (act === 'tactic') return { choice: ['临场拉开空间', {}, ''], style: 'trick', cost: 1 }
+    return
+  }
+  if (act === 'audition' && !flag(s, 'trial') && !s.seen.includes('contract'))
+    return option(
+      '邀请大橘试训',
+      { mascot: 12, coach: -5, rebellion: 1 },
+      v.mascot >= 30
+        ? '申请表已交。猫头套的尺寸也写上了。'
+        : '大橘还不信任你。不过它记住了你的邀请。',
+    )
+  if (act === 'invite')
+    return option(
+      '约宿敌加练',
+      { training: 1, health: -8, skill: v.rival >= 40 ? 3 : 1, rival: 9 },
+      v.rival >= 40
+        ? '路野带来了他的私教。你们练到闭馆。'
+        : '路野拒绝了。你独自练完，他在门口看了很久。',
+    )
+  if (act === 'tactic')
+    return option(
+      '向教练提议五外',
+      { study: 1, coach: 5, role: v.coach >= 45 ? 6 : -2 },
+      v.coach >= 45
+        ? '球队采纳了新战术。此后冲击篮筐的空间更大。'
+        : '教练觉得你资历太浅，让你先画十套战术。',
+    )
+  if (act === 'buy' && !flag(s, 'owner'))
+    return option(
+      '尝试入股球馆',
+      v.cash >= 50 && v.agent >= 40 ? { cash: -50, fame: 15, agent: 9 } : { study: 1, agent: 4 },
+      v.cash >= 50 && v.agent >= 40
+        ? '你成了球馆小股东，每季获得分红。'
+        : '林鹿没能拿到许可。需要 50 万和 40 点经纪人信任。',
+    )
+  if (act === 'rest')
+    return option(
+      '主动休整',
+      { health: 15, mind: 8, role: -5 },
+      '身体缓过来了，替补也在争取你的时间。',
+    )
+  if (act === 'retire' && !flag(s, 'retire'))
+    return option(
+      '宣布假退役',
+      { fame: 15, role: -14, agent: -8, rebellion: 1 },
+      '全城都记住了你。球队也真的找到了替代者。',
+    )
+}
+export function choices(s: Life, act: Action): Option | undefined {
+  if (act === 'special') return special(s)
+  if (act === 'left' || act === 'right')
+    return {
+      choice: s.card[act],
+      style: s.card.id === 'game' ? (act === 'left' ? 'drive' : 'long') : undefined,
+    }
+  return initiative(s, act)
+}
+export function blocked(s: Life, act: Action) {
+  if (s.ending) return '这一世已经结束'
+  if (act === 'draw') return s.tickets < 1 ? '没有技能券' : ''
+  const o = choices(s, act)
+  if (!o)
+    return s.card.id === 'game'
+      ? '决胜球可尝试输入「拉开空间打五外」。'
+      : '当前处境无法执行，试试其他行动。'
+  if ((o.cost ?? 0) > s.focus) return '命运点不足'
+  if (s.v.cash + (o.choice[1].cash ?? 0) < 0) return '资金不足'
+  return ''
+}
+function learn(s: Life, id: number, notes: string[]) {
+  if (!s.skills.includes(id)) {
+    s.skills.push(id)
+    notes.push('领悟「' + talents[id][0] + '」')
+  }
+  if (s.skills.includes(0) && s.skills.includes(2) && !s.skills.includes(8)) learn(s, 8, notes)
+  if (s.skills.includes(3) && s.skills.includes(5) && !s.skills.includes(9)) learn(s, 9, notes)
+}
+function play(s: Life, style: NonNullable<Option['style']>, notes: string[]): Choice {
+  const { defense, score, down, shot, open, teammate, final, big } = gameContext(s)
+  const pass = style === 'dish',
+    long = style === 'long' || pass,
+    trick = style === 'trick'
+  const has = (id: number) => s.skills.includes(id)
+  const points = long ? shot : 2
+  const pressure = defense === '包夹持球人'
+  const fit = pass
+    ? open
+      ? 0.25
+      : -0.16
+    : long
+      ? defense === '收缩禁区'
+        ? 0.17
+        : defense === '扑防外线'
+          ? -0.2
+          : 0
+      : defense === '收缩禁区'
+        ? -0.19
+        : 0.1
+  const talent = pass
+    ? (has(6) ? 0.14 : 0) + (flag(s, 'duo') || flag(s, 'friends') ? 0.09 : 0)
+    : long
+      ? (has(5) ? 0.16 : 0) + (has(9) ? 0.1 : 0)
+      : (has(0) ? 0.08 : 0) + (has(1) ? 0.12 : 0) + (has(8) ? 0.14 : 0)
+  const chance =
+    (long ? 0.38 : 0.57) +
+    fit +
+    Math.min(0.2, talent) +
+    (s.v.skill - 60) * 0.003 +
+    (s.v.mind - 55) * 0.0015 +
+    (s.v.role - 40) * 0.001 -
+    (s.v.health < 30 && !(has(9) && long) ? 0.12 : 0) +
+    (pressure && !pass && !trick && !(has(8) && !long) ? -0.19 : 0) +
+    (long && s.era === 2 ? 0.055 : long && s.era === 3 ? -0.05 : 0) +
+    (flag(s, 'space') && !long ? 0.08 : 0) +
+    (has(7) ? Math.max(0, 0.12 - s.flags.length * 0.012) : 0) +
+    (trick ? (s.v.coach >= 45 ? 0.13 : -0.14) : 0)
+  const adjustment =
+    (flag(s, 'mentor') && !pass ? 0.055 : 0) +
+    (flag(s, 'benchBoss') && (pass || trick) ? 0.17 : 0) +
+    (flag(s, 'noBounce') && !long ? 0.08 : 0) +
+    (s.team === '北境王冠' ? 0.04 : s.team === '临湾海盐' ? -0.035 : 0) -
+    0.025 * year(s) -
+    (final ? 0.1 : 0)
+  const activeSkill = pass
+    ? has(6)
+      ? 6
+      : -1
+    : long
+      ? has(9)
+        ? 9
+        : has(5)
+          ? 5
+          : -1
+      : has(8)
+        ? 8
+        : has(1)
+          ? 1
+          : has(0)
+            ? 0
+            : -1
+  if (activeSkill >= 0) notes.push(talents[activeSkill][0] + '生效')
+  if (final) notes.push('决赛防守升级')
+  const hit = flip(s, 90) < Math.min(0.95, Math.max(0.07, chance + adjustment))
+  const a = score + (hit ? points : 0),
+    b = score + down
+  const overtime = a === b
+  const won =
+    a > b || (overtime && flip(s, 91) < 0.48 + (s.v.health - 50) * 0.003 + s.v.teamplay * 0.01)
+  const title = won && final
+  if (won) {
+    s.wins++
+    s.seasonWins++
+  }
+  if (title) {
+    s.titles++
+    notes.push('捧起冠军奖杯')
+  }
+  if (big) {
+    s.seasonWins = 0
+    s.focus += 2
+    if (flag(s, 'owner')) notes.push('球馆分红 +10 万')
+  }
+  const event =
+    (pressure && pass
+      ? '包夹漏人，'
+      : pressure && !trick
+        ? '两人封堵，'
+        : defense === '收缩禁区' && long
+          ? '防线收缩，'
+          : defense === '扑防外线' && !long
+            ? '扑防留下空当，'
+            : '') +
+    (pass
+      ? teammate + (open ? '空位接球' : '被紧逼接球')
+      : long
+        ? '你在远弧出手'
+        : trick
+          ? '你拉开空间攻筐'
+          : flag(s, 'noBounce')
+            ? '你完成空接'
+            : has(1)
+              ? '你起跳扣篮'
+              : '你迎着防守上篮') +
+    (hit ? '命中！' : '偏出。') +
+    (overtime ? '打进加时，' : '') +
+    (won ? '赢下比赛' : '遗憾落败') +
+    ' ' +
+    (a + (overtime && won ? 2 : 0)) +
+    '比' +
+    (b + (overtime && !won ? 2 : 0)) +
+    '。' +
+    (big ? '赛季结束，休整恢复。' : '')
+  return [
+    '',
+    {
+      health: (big ? 17 : 0) - (s.era === 1 && !long ? 10 : 5),
+      fame: title ? 8 : won ? 3 : -1,
+      cash: (title ? 9 : won ? 3 : 1) + (big && flag(s, 'owner') ? 10 : 0),
+      mind: won ? 4 : -5,
+      role: won ? 4 : -4,
+      teamplay: pass ? 1 : 0,
+      coach: won ? 4 : -1,
+    },
+    event,
+  ]
+}
+
+export function step(old: Life, act: Action): Life {
+  const error = blocked(old, act)
+  if (error) throw Error(error)
+  const s: Life = {
+    ...old,
+    v: { ...old.v },
+    flags: [...old.flags],
+    skills: [...old.skills],
+    seen: [...old.seen],
+    memory: { ...old.memory },
+    moves: [...old.moves, act],
+    achievements: [...old.achievements],
+    log: [...old.log],
+  }
+  const notes: string[] = []
+  if (act === 'draw') {
+    const pool = [0, 1, 2, 3, 4, 5, 6, 7].filter((n) => !s.skills.includes(n))
+    s.tickets--
+    if (pool.length) learn(s, pick(pool, flip(s, 61 + s.skills.length)), notes)
+    else {
+      s.focus += 2
+      notes.push('基础技能集齐，转化为 2 命运点')
+    }
+    s.log.push({
+      turn: s.turn,
+      title: '技能抽取',
+      choice: '技能券 −1',
+      result: notes.join(' · '),
+      changes: [],
+    })
+    return s
+  }
+  const { choice, style, cost } = choices(s, act)!
+  const id = s.card.id
+  const [, effect, result] = style ? play(s, style, notes) : choice
+  if (cost) {
+    s.focus -= cost
+    notes.push('命运点 −' + cost)
+  }
+  const path = act === 'left' || act === 'right'
+  if (id === 'start' && act === 'right') add(s.flags, 'ticket')
+  if ((id === 'ticket' && act === 'left') || (act === 'audition' && s.v.mascot >= 30))
+    add(s.flags, 'trial')
+  if (id === 'contract' && (act === 'left' || act === 'special')) {
+    add(s.flags, 'duo')
+    add(s.achievements, '一人一猫，双核驱动')
+  }
+  if (id === 'dance' && act === 'left') {
+    add(s.flags, 'dancer')
+    learn(s, 2, notes)
+  }
+  if (id === 'rivalry' && act === 'left') {
+    add(s.flags, 'friends')
+    add(s.achievements, '和宿敌成为朋友')
+  }
+  if (id === 'revolt' && path) {
+    if (act === 'left') add(s.flags, 'quit')
+    else s.tickets += 2
+  }
+  if (id === 'phone' && path) s.team = act === 'left' ? '北境王冠' : '临湾海盐'
+  if (id === 'deadline' && act === 'left') add(s.flags, 'defied')
+  if (id === 'deadline' && act === 'right') add(s.flags, 'benchBoss')
+  if (id === 'coachChange' && path) add(s.flags, act === 'left' ? 'motion' : 'mentor')
+  if (id === 'glitch' && path) {
+    if (act === 'right') add(s.flags, 'noBounce')
+    add(s.flags, 'history')
+    add(s.achievements, '篮球革命者')
+  }
+  if (act === 'tactic' && !style && s.v.coach >= 45) add(s.flags, 'space')
+  if (act === 'buy' && s.v.cash >= 50 && s.v.agent >= 40) add(s.flags, 'owner')
+  if (act === 'retire') add(s.flags, 'retire')
+  for (const key of Object.keys(effect) as (keyof Values)[]) {
+    let diff = effect[key]!
+    if (key === 'skill' && s.v.skill >= 80 && diff > 0)
+      diff = Math.floor(diff / 2) + Number(diff % 2 === 1 && flip(s, 191) < 0.3)
+    if (key === 'role' && s.v.role >= 70 && diff > 0) diff = Math.ceil(diff * 0.5)
+    s.v[key] = clamp(
+      s.v[key] +
+        (key === 'health' && diff < 0 && s.skills.includes(3) ? Math.ceil(diff * 0.5) : diff),
+    )
+    if (people.includes(key as NPC) && diff !== 0)
+      s.memory[key as NPC] = '第 ' + (s.turn + 1) + ' 幕 · ' + choice[0] + '。' + result
+  }
+  const v = s.v
+  if (id === 'phone' && path) v.role = act === 'left' ? 23 : 66
+  if (id === 'game' && s.turn % 12 === 11) {
+    notes.push('休赛期 · 命运点 +2')
+    v.fame = Math.max(0, v.fame - 5)
+    v.mind = Math.round(55 + (v.mind - 55) * 0.7)
+    v.role = Math.round(v.role * 0.9)
+  }
+  if (!flag(s, 'quit')) {
+    const metric = (x: Life) =>
+      [x.v.training + x.v.teamplay, x.v.party + x.v.rebellion, x.v.study + x.wins][s.system]
+    s.progress += metric(s) - metric(old) + Number((s.turn + 1) % 6 === 0)
+    while (s.progress >= 2) {
+      s.progress -= 2
+      s.level++
+      s.tickets++
+      s.focus++
+      notes.push('任务达成 · 技能券 +1，命运点 +1')
+    }
+  }
+  if (flag(s, 'defied')) add(s.achievements, '撕掉命运的票根')
+  if (s.skills.includes(8)) add(s.achievements, '节奏欺诈师')
+  if (v.party >= 5) add(s.achievements, '夜色中的常客')
+  if (s.titles > old.titles) add(s.achievements, flag(s, 'quit') ? '不靠系统也夺冠' : '第一枚戒指')
+  if (flag(s, 'owner')) add(s.achievements, '给自己发工资')
+  if (v.role >= 78 && old.v.role < 78) notes.push('升为球队核心')
+  for (const key of Object.keys(labels) as (keyof typeof labels)[]) {
+    const delta = v[key] - old.v[key]
+    if (delta) notes.push(labels[key] + (delta > 0 ? ' +' : ' ') + delta)
+  }
+  for (const award of s.achievements)
+    if (!old.achievements.includes(award)) notes.unshift('成就 · ' + award)
+  s.log.push({ turn: s.turn, title: s.card.title, choice: choice[0], result, changes: notes })
+  s.turn++
+  s.seen.push(id)
+  if (s.turn === length) {
+    s.ending = epilogue(s)
+  } else s.card = deal(s)
+  return s
+}
+
+function epilogue(s: Life) {
+  const { v, titles } = s
+  if (flag(s, 'benchBoss')) return '穿球衣的主教练'
+  if (flag(s, 'owner')) return '把主场买下来的人'
+  if (flag(s, 'duo')) return titles ? '人猫双核传奇' : '最受欢迎的落选搭档'
+  if (flag(s, 'quit') && titles) return '靠自己夺冠的人'
+  if (flag(s, 'friends') && v.rival >= 75) return '宿敌合伙人'
+  if (v.party >= 5 && v.fame >= 50) return '舞池里的全明星'
+  if (titles >= 3) return '王朝的缔造者'
+  if (v.study >= 8 && v.coach >= 60) return '教练席的新面孔'
+  if (titles && v.role < 40) return '板凳席上的冠军'
+  if (titles) return '冠军拼图'
+  return v.fame >= 75 ? '跨界巨星' : '街灯下的无冕之王'
+}
+
+export function autoChoice(s: Life): Action {
+  const v = s.v
+  const score = (e: Effect) =>
+    (e.health ?? 0) * (v.health < 38 ? 4 : 0.15) +
+    (e.skill ?? 0) * (v.skill >= 80 ? 1 : 3) +
+    (e.role ?? 0) * (v.role < 50 ? 1 : 0.3) +
+    (e.cash ?? 0) * (v.cash < 10 ? 2 : 0.25) +
+    (e.mind ?? 0) * 0.4 +
+    (s.system === 1
+      ? ((e.party ?? 0) + (e.rebellion ?? 0)) * 4
+      : s.system === 2
+        ? (e.study ?? 0) * 4
+        : (e.training ?? 0) * 3) +
+    counters.reduce((n, key) => n + (e[key] ?? 0) * (1 + v[key] * 0.5), 0)
+  if (s.card.id === 'game') {
+    const g = gameContext(s)
+    return g.open && g.down > 1
+      ? 'special'
+      : g.down > 2 || g.defense === '收缩禁区'
+        ? 'right'
+        : 'left'
+  }
+  return (
+    (['left', 'right'] as const)
+      .filter((a) => !blocked(s, a))
+      .sort((a, b) => score(s.card[b][1]) - score(s.card[a][1]))[0] ?? 'rest'
+  )
+}
+export function major(s: Life) {
+  return s.card.id === 'game' || s.card.id === 'deadline' || secret.some((c) => c.id === s.card.id)
+}

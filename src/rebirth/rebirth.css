@@ -1,0 +1,653 @@
+.rb {
+  --paper: #fff1cf;
+  --coal: #101d29;
+  --flare: #ff694c;
+  --mint: #72edca;
+  min-height: 100svh;
+  color: var(--paper);
+  font-size: 15px;
+  background-color: #09171e;
+  background-image: radial-gradient(#294046 0.65px, transparent 0.8px);
+  background-size: 6px 6px;
+  padding-bottom: 26px;
+  overflow-x: clip;
+}
+.rb[data-era='0'],
+.rb [data-era='0'] {
+  --paper: #eee2bc;
+  --mint: #dec697;
+  --flare: #ec8064;
+}
+.rb[data-era='1'],
+.rb [data-era='1'] {
+  --paper: #ffe9c3;
+  --mint: #ffbf50;
+  --flare: #ff7156;
+}
+.rb[data-era='3'],
+.rb [data-era='3'] {
+  --paper: #f0edff;
+  --mint: #51f1ff;
+  --flare: #c094ff;
+}
+.rb button,
+.rb a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  min-height: 38px;
+  line-height: 1.45;
+}
+.rb a,
+.backRebirth {
+  text-decoration: none;
+}
+.rb button:hover:not(:disabled),
+.rb a:hover {
+  color: var(--mint);
+}
+.rb button:focus-visible {
+  outline-color: var(--flare);
+}
+.rb small {
+  font-size: 12px;
+  color: #b4c8ca;
+}
+.rb p {
+  color: #b9cacc;
+  line-height: 1.72;
+}
+.rbNav,
+.rbNav > div,
+.rbSplit,
+.rbPrint,
+.rbSpeed,
+.rbMobile,
+.rbTools,
+.rbChoices,
+.rbLaunch .rbSwitch,
+.rb button.rbArchive {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rbNav {
+  width: min(94%, 1320px);
+  margin: auto;
+  min-height: 68px;
+  border-bottom: 1px solid #52636766;
+}
+.rbNav button {
+  padding: 0 4px;
+}
+.rbNav a {
+  padding: 0 10px;
+  border-left: 1px solid #526367;
+}
+.rbNav .rbTitle {
+  font-size: 16px;
+  letter-spacing: 2px;
+  font-weight: 900;
+}
+.rbTitle b {
+  font: italic 800 30px/1 var(--sport);
+  letter-spacing: 0;
+  color: var(--mint);
+}
+.rb .rbKicker,
+.rbPrint,
+.rbText > div {
+  letter-spacing: 2px;
+  font-weight: 800;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.rb .rbKicker {
+  color: var(--mint);
+}
+.rbLanding {
+  width: min(1120px, 92%);
+  margin: clamp(36px, 8vh, 104px) auto 0;
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  align-items: center;
+  gap: 7%;
+}
+.rbCover,
+.rbEnd {
+  background: var(--paper);
+  color: var(--coal);
+  padding: 16px;
+  border: 2px solid #1a2529;
+  box-shadow:
+    6px 6px 0 var(--flare),
+    10px 10px 0 #111;
+  transform: rotate(-2deg);
+}
+.rbCover .rbPrint,
+.rbEnd .rbPrint {
+  border-bottom: 2px solid currentColor;
+  padding: 2px 0 9px;
+}
+.rbCoverTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: clamp(46px, 7.6vw, 94px);
+  line-height: 1.22;
+  font-weight: 1000;
+  letter-spacing: -0.05em;
+  transform: skewX(-8deg);
+  padding: 5px 6px 11px;
+}
+.rbCoverTitle span {
+  font: 900 1.15em/1 Arial;
+  color: #ea4e33;
+}
+.rbMotto {
+  font-size: clamp(12px, 1.4vw, 17px);
+  font-weight: 800;
+  letter-spacing: 1px;
+  padding: 13px 0 0;
+  text-align: center;
+}
+.rbLaunch h1 {
+  font-size: clamp(30px, 3vw, 46px);
+  letter-spacing: -0.04em;
+  margin: 13px 0;
+}
+.rbLaunch p {
+  font-size: 15px;
+}
+.rbFields {
+  margin: 24px 0 16px;
+}
+.rbFields label,
+.rb button.rbSwitch,
+.rbEntry {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 15px;
+  border: 1px solid #3a5258;
+  background: #11242b;
+  margin-bottom: 8px;
+  border-radius: 2px;
+}
+.rbFields input,
+.rbFields select {
+  min-width: 0;
+  max-width: 74%;
+  padding: 9px 2px;
+  text-align: right;
+  background: #11242b;
+}
+.rbFields input::placeholder {
+  color: #93b1b4;
+}
+.rb button.rbSwitch svg:last-child {
+  margin-left: auto;
+}
+.rb button.rbMain {
+  width: 100%;
+  background: var(--mint);
+  color: #0c1b22;
+  font-size: 16px;
+  font-weight: 900;
+  min-height: 48px;
+  border-radius: 2px;
+}
+.rb button.rbMain:hover:not(:disabled) {
+  background: var(--paper);
+  color: var(--coal);
+}
+.rbSplit {
+  padding: 10px 0;
+}
+.rbResume,
+.rbNote,
+.rbFriend {
+  border-top: 1px solid #375259;
+  padding: 13px 0;
+}
+.rbResume {
+  margin-top: 26px;
+}
+.rbBoard {
+  width: min(1180px, 95%);
+  margin: 22px auto 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(390px, 1.72fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(16px, 3vw, 42px);
+}
+.rbBoard aside {
+  padding: 20px 0;
+  margin-top: 24px;
+  border-top: 3px solid var(--mint);
+}
+.rbReality h2,
+.rbSystem h2 {
+  font-size: 25px;
+  line-height: 1.2;
+  margin: 16px 0 8px;
+  overflow-wrap: anywhere;
+}
+.rbMeta {
+  color: #b0c4c9;
+  font-size: 14px;
+}
+.rbValue {
+  display: grid;
+  grid-template-columns: 62px 1fr 28px;
+  align-items: center;
+  gap: 10px;
+  margin: 13px 0;
+  font-size: 14px;
+}
+.rbValue b {
+  font: 600 20px var(--sport);
+  text-align: right;
+}
+.rbValue div,
+.rbTrack,
+.rbQuest > div {
+  height: 5px;
+  background: #243b43;
+}
+.rbValue i,
+.rbTrack i,
+.rbQuest i {
+  display: block;
+  height: 100%;
+  background: var(--mint);
+  transition: width 0.35s;
+}
+.rbReality .rbSplit,
+.rbSystem .rbSplit {
+  border-top: 1px solid #354951;
+  font-size: 14px;
+}
+.rb button.rbOutline {
+  border: 1px solid #426168;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 14px;
+}
+.rb button.rbLink {
+  width: 100%;
+  color: #b3cbcc;
+  margin-top: 6px;
+}
+.rbSystem[data-sys='0'] {
+  --mint: #ffbe51;
+}
+.rbSystem[data-sys='1'] {
+  --mint: #ff856a;
+}
+.rbSystem[data-sys='2'] {
+  --mint: #81c8ff;
+}
+.rbQuest {
+  margin: 17px 0;
+  background: #10262f;
+  padding: 15px;
+  border-left: 3px solid var(--mint);
+}
+.rbQuest p {
+  margin: 7px 0 10px;
+  font-size: 13px;
+}
+.rbSystem h3 {
+  margin-top: 20px;
+}
+.rbTalents {
+  max-height: 32vh;
+  overflow: auto;
+}
+.rbTalents > div {
+  border-bottom: 1px solid #34464b;
+  padding: 8px 0;
+}
+.rbTalents small,
+.rbFeedback small,
+.rbChoices small {
+  display: block;
+}
+.rbTalents b {
+  color: var(--mint);
+  font-size: 14px;
+}
+.rbTrack {
+  margin: 10px 0 12px;
+  height: 3px;
+}
+.rbCard {
+  position: relative;
+  user-select: none;
+  touch-action: pan-y;
+  cursor: grab;
+  background: var(--paper);
+  color: var(--coal);
+  box-shadow:
+    0 4px #17292f,
+    0 6px #cfc2a2;
+  overflow: hidden;
+  border-radius: 4px;
+}
+.rbCard:active {
+  cursor: grabbing;
+}
+.rbCard > svg {
+  pointer-events: none;
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.rbText {
+  padding: 16px 22px;
+  min-height: 151px;
+}
+.rbText > div {
+  color: #845329;
+  font-size: 11px;
+}
+.rbText h2 {
+  font-size: clamp(22px, 2.2vw, 28px);
+  font-weight: 1000;
+  margin-top: 3px;
+}
+.rbText p {
+  color: var(--coal);
+  margin: 4px 0 0;
+  font-size: 16px;
+  line-height: 1.55;
+  font-weight: 500;
+}
+.rbImportant {
+  box-shadow:
+    0 0 0 3px var(--flare),
+    0 6px var(--paper);
+}
+.rbGesture {
+  position: absolute;
+  top: 15%;
+  left: 8%;
+  right: 8%;
+  padding: 10px;
+  text-align: center;
+  background: var(--coal);
+  color: var(--paper);
+  font-size: 21px;
+  border: 3px solid var(--mint);
+  transform: rotate(-6deg);
+  font-weight: 900;
+}
+.rbChoices {
+  margin-top: 19px;
+  align-items: stretch;
+}
+.rbChoices button {
+  flex: 1;
+  min-height: 53px;
+  background: #193941;
+  border: 1px solid #4c777b;
+  padding: 6px 9px;
+}
+.rbChoices button:last-child {
+  background: #483029;
+  border-color: #935d48;
+}
+.rbChoices svg {
+  width: 18px;
+  flex-shrink: 0;
+}
+.rbTools {
+  margin: 7px 0;
+  flex-wrap: wrap;
+  gap: 0;
+}
+.rbTools button {
+  font-size: 13px;
+  padding: 0;
+  color: var(--mint);
+}
+.rbTools button:last-child {
+  color: var(--paper);
+  margin-left: auto;
+}
+.rb button.rbFeedback {
+  display: block;
+  background: #10262f;
+  border-left: 3px solid var(--mint);
+  padding: 10px 13px;
+  width: 100%;
+  text-align: left;
+  font-weight: 400;
+  line-height: 1.6;
+}
+.rbFeedback b,
+.rbAward {
+  color: var(--mint);
+}
+.rbFeedback small {
+  margin-top: 4px;
+}
+.rbTip {
+  text-align: center;
+  margin: 0 !important;
+  font-size: 13px;
+}
+.rbSpeed button {
+  padding: 0;
+  font-size: 13px;
+  color: #b9cbcc;
+}
+.rbSpeed small {
+  margin-left: auto;
+}
+.rbSpeed {
+  margin-top: 6px;
+}
+.rbMobile {
+  display: none;
+}
+.rbMsg,
+.rb [role='alert'] {
+  color: #ff9975;
+}
+.rb dialog {
+  background: #102129;
+  color: var(--paper);
+  border: 1px solid #45606a;
+  padding: 20px;
+  overscroll-behavior: contain;
+}
+.rb dialog > .between {
+  margin-bottom: 15px;
+}
+.rbFriend {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 28% 1fr;
+  align-items: center;
+}
+.rbNote p,
+.rbFriend p {
+  margin: 4px 0;
+}
+.rbReveal h2 {
+  margin: 14px 0;
+  color: var(--mint);
+  font-size: 24px;
+}
+.rb .rbArchive {
+  border-top: 1px solid #345057;
+  width: 100%;
+  padding: 14px 0;
+}
+.rbCurtain {
+  max-width: 490px;
+  width: 90%;
+  margin: 22px auto;
+}
+.rbEnd {
+  transform: none;
+  margin-bottom: 20px;
+}
+.rbEnd h1 {
+  margin: 12px 0;
+  font-size: 26px;
+}
+.rbEnd p {
+  color: var(--coal);
+  margin: 8px 0;
+}
+.backRebirth {
+  font-size: 13px;
+  color: var(--lime);
+}
+@media (max-width: 900px) {
+  .rbLanding {
+    max-width: 565px;
+    grid-template-columns: 1fr;
+    gap: 38px;
+    margin-top: 28px;
+  }
+  .rbBoard {
+    max-width: 520px;
+    display: block;
+    width: 92%;
+    margin-top: 4px;
+  }
+  .rbNav {
+    min-height: 54px;
+  }
+  .rbBoard aside {
+    display: none;
+  }
+  .rbMobile {
+    display: flex;
+    margin-bottom: 7px;
+  }
+  .rbMobile button {
+    font-size: 13px;
+    padding: 0;
+  }
+  .rbLaunch h1 {
+    font-size: 28px;
+    margin: 8px 0;
+  }
+  .rbCoverTitle {
+    font-size: clamp(42px, 14vw, 75px);
+  }
+  .rbCover {
+    padding: 10px;
+    transform: rotate(-1deg);
+  }
+  .rb .rbPrint {
+    font-size: 10px;
+    letter-spacing: 1px;
+  }
+  .rbNav .rbTitle {
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+  .rbText {
+    min-height: auto;
+    padding: 13px 15px;
+  }
+  .rbText p {
+    font-size: 15px;
+  }
+  .rbChoices button {
+    font-size: 14px;
+    padding: 6px;
+    gap: 5px;
+  }
+  .rbFields {
+    margin-top: 15px;
+  }
+  .rbLaunch p {
+    font-size: 14px;
+    margin: 8px 0;
+  }
+  .rbMotto {
+    letter-spacing: 0;
+  }
+  .rbNav > div {
+    gap: 4px;
+  }
+  .rbNav button {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rbText,
+  .rbFeedback,
+  .rbReveal {
+    animation: sweep 0.24s ease-out;
+  }
+  .rbImportant > svg {
+    animation: stamp 0.3s ease-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (max-width: 540px) and (max-height: 780px) {
+  .rbLanding {
+    margin-top: 16px;
+    gap: 24px;
+  }
+  .rbCoverTitle {
+    font-size: 42px;
+    padding: 2px 0;
+  }
+  .rbCover {
+    padding: 8px;
+  }
+  .rbCover > svg {
+    max-height: 23vh;
+    object-fit: cover;
+    background: var(--coal);
+  }
+  .rbLaunch .rbKicker {
+    display: none;
+  }
+  .rbLaunch h1 {
+    margin: 0;
+    font-size: 24px;
+  }
+  .rbFields {
+    margin: 8px 0;
+  }
+  .rbFields label,
+  .rb button.rbSwitch {
+    min-height: 40px;
+  }
+  .rbSplit {
+    padding: 3px 0;
+  }
+  .rbText {
+    padding: 10px 13px;
+  }
+}
+@media (max-width: 520px) {
+  .brand:has(.backRebirth) .alpha {
+    display: none;
+  }
+  .rbNav .logo {
+    width: 27px;
+    height: 32px;
+  }
+}

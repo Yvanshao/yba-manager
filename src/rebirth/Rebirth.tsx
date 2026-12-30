@@ -1,0 +1,800 @@
+import { useState, useEffect, useRef } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Shuffle,
+  Users,
+  Activity,
+  Orbit,
+  ChevronsRight,
+  Ticket,
+  ChevronRight,
+  Flame,
+  History,
+  Pause,
+  Radio,
+  Zap,
+} from 'lucide-react'
+import { Modal } from '../ui/Common.tsx'
+import { Art } from './Art.tsx'
+import {
+  birth,
+  step,
+  blocked,
+  people,
+  eras,
+  systems,
+  origins,
+  names,
+  talents,
+  status,
+  labels,
+  length,
+  year,
+  interpret,
+  major,
+  special,
+  autoChoice,
+  type Life,
+  type Start,
+  type Action,
+} from './engine.ts'
+import { bookKey, parseBook, remember, restore, type Book } from './save.ts'
+import './rebirth.css'
+
+function load(): Book | null {
+  try {
+    const data = localStorage.getItem(bookKey)
+    return data === null ? { version: 1, past: [] } : parseBook(data)
+  } catch {
+    return null
+  }
+}
+type Panel =
+  | 'bind'
+  | 'stats'
+  | 'system'
+  | 'journal'
+  | 'network'
+  | 'archive'
+  | 'skill'
+  | 'input'
+  | 'guide'
+  | 'restart'
+  | null
+type Show = (p: Panel) => void
+function Setting({
+  name,
+  options,
+  selected,
+  change,
+}: {
+  name: string
+  options: string[]
+  selected: number
+  change: (n: number) => void
+}) {
+  return (
+    <label>
+      {name}
+      <select value={selected} onChange={(e) => change(+e.target.value)}>
+        <option value={-1}>随机</option>
+        {options.map((v, i) => (
+          <option key={i} value={i}>
+            {v}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+function Landing({
+  play,
+  resume,
+  book,
+  show,
+}: {
+  play: (s: Start) => void
+  resume: () => void
+  book: Book | null
+  show: Show
+}) {
+  const [era, age] = useState(-1),
+    [origin, setOrigin] = useState(-1),
+    [system, setSystem] = useState(-1),
+    [name, setName] = useState('')
+  const active = book?.current ? restore(book.current) : null
+  const [custom, toggle] = useState(false)
+  const visual = active?.era ?? (!custom || era < 0 ? 2 : era)
+  return (
+    <div className="rbLanding">
+      <div className="rbCover" data-era={visual}>
+        <div className="rbPrint">
+          <span>YBA　/　命运特刊</span>
+          <span>VOL. 01　✦　RE:BIRTH</span>
+        </div>
+        <div className="rbCoverTitle">
+          无限重生<span>∞</span>
+        </div>
+        <Art scene="hero" era={visual} />
+        <div className="rbMotto">你可以开挂，但命运永远不会按照剧本发展。</div>
+      </div>
+      <div className="rbLaunch">
+        <div className="rbKicker">
+          <Orbit size={18} /> {active ? '未完待续' : '篮球人生模拟'}　 /　
+          {active ? 'RESUME' : 'NEW LIFE'}
+        </div>
+        {active ? (
+          <>
+            <h1>
+              {active.start.name}的第 {year(active) + 1} 季
+            </h1>
+            <p>
+              {eras[active.era][0]}时代　·　{active.team}　·　{status(active)}
+            </p>
+            <div className="rbResume">
+              <b>
+                第 {active.turn + 1} 幕　{active.card.title}
+              </b>
+              <p>{active.card.text}</p>
+            </div>
+            <button className="rbMain" onClick={resume}>
+              继续这一世 <ArrowRight />
+            </button>
+            <button className="rbLink" onClick={() => show('restart')}>
+              放弃本世并重新开局
+            </button>
+          </>
+        ) : (
+          <>
+            <h1>下一世，你是谁？</h1>
+            <p>五个赛季，六十次选择。一场失手可能让你丢掉首发，也可能唤醒一个不太靠谱的系统。</p>
+            <div className="rbFields">
+              <label>
+                姓名
+                <input
+                  value={name}
+                  maxLength={12}
+                  placeholder="留空随机取名"
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </label>
+              <button className="rbSwitch" onClick={() => toggle(!custom)} aria-expanded={custom}>
+                <Shuffle size={17} />
+                {custom ? '改用全随机' : '自选年代、身份与系统'} <ChevronRight size={16} />
+              </button>
+              {custom && (
+                <>
+                  <Setting
+                    name="年代"
+                    options={eras.map((a) => a[0] + ' · ' + a[1])}
+                    selected={era}
+                    change={age}
+                  />
+                  <Setting name="身份" options={origins} selected={origin} change={setOrigin} />
+                  <Setting
+                    name="系统"
+                    options={systems.map((s) => s[0])}
+                    selected={system}
+                    change={setSystem}
+                  />
+                  {era >= 0 && <small>{eras[era][2]}</small>}
+                </>
+              )}
+            </div>
+            <button
+              disabled={!book}
+              className="rbMain"
+              onClick={() => {
+                const seed = crypto.getRandomValues(new Uint32Array(1))[0]
+                play({
+                  name: name.trim() || ['沈望', '洛一', '顾北', '乔星', '秦风', '江照'][seed % 6],
+                  seed,
+                  era: custom ? era : -1,
+                  origin: custom ? origin : -1,
+                  system: custom ? system : -1,
+                })
+              }}
+            >
+              {custom ? '开启这一世' : '抽取我的人生'} <ArrowRight />
+            </button>
+          </>
+        )}
+        <div className="rbSplit">
+          <button onClick={() => show('guide')}>
+            <BookOpen size={17} />
+            玩法
+          </button>
+          <button onClick={() => show('archive')}>
+            <History size={17} />
+            往世档案 {book?.past.length ?? 0}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+function Reality({ s, show }: { s: Life; show: Show }) {
+  return (
+    <div className="rbReality">
+      <div className="rbKicker">01 / 现实世界</div>
+      <h2>{s.start.name}</h2>
+      <div className="rbMeta">
+        {s.age + year(s)} 岁 · {s.height} cm · {origins[s.origin]}
+      </div>
+      <p>
+        {s.team}　/　{status(s)}
+      </p>
+      {(['skill', 'health', 'mind', 'fame', 'role'] as const).map((k) => (
+        <div className="rbValue" key={k}>
+          <span>{labels[k]}</span>
+          <div>
+            <i style={{ width: s.v[k] + '%', background: s.v[k] < 25 ? '#ff785d' : undefined }} />
+          </div>
+          <b>{s.v[k]}</b>
+        </div>
+      ))}
+      <div className="rbSplit">
+        资金 <b>{s.v.cash} 万</b>
+      </div>
+      <div className="rbSplit">
+        关键战{' '}
+        <b>
+          {s.wins} 胜　{s.titles} 冠
+        </b>
+      </div>
+      <button className="rbOutline" onClick={() => show('network')}>
+        <Users size={17} />
+        人物关系 <ChevronRight size={16} />
+      </button>
+      <button className="rbLink" onClick={() => show('journal')}>
+        <History size={16} />
+        人生记录 · {s.achievements.length} 成就
+      </button>
+    </div>
+  )
+}
+function System({ s, draw }: { s: Life; draw: () => void }) {
+  const quit = s.flags.includes('quit')
+  return (
+    <div className="rbSystem" data-sys={s.system}>
+      <div className="rbKicker">
+        <Radio size={16} /> {quit ? '信号中断' : '02 / 已绑定'}　LV.{s.level}
+      </div>
+      <h2>{quit ? '系统已离职' : systems[s.system][0]}</h2>
+      {!quit && (
+        <div className="rbQuest">
+          <b>
+            {systems[s.system][2]}　{s.progress}/2
+          </b>
+          <p>每完成一次记一点。每六幕额外记一点。完成任务得一张技能券和一点命运。</p>
+          <div>
+            <i style={{ width: 50 * s.progress + '%' }} />
+          </div>
+        </div>
+      )}
+      <div className="rbSplit">
+        命运点 <b>✦ {s.focus}</b>
+      </div>
+      <button className="rbMain" disabled={!s.tickets || !!s.ending} onClick={draw}>
+        <Ticket size={18} />
+        抽取技能　× {s.tickets}
+      </button>
+      <h3>已获得的能力</h3>
+      <div className="rbTalents">
+        {s.skills.map((i) => (
+          <div key={i}>
+            <b>
+              {i >= 8 ? '✦ ' : ''}
+              {talents[i][0]}
+            </b>
+            <small>{talents[i][1]}</small>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+function Network({ s }: { s: Life }) {
+  return (
+    <>
+      {people.map((k, i) => (
+        <div className="rbFriend" key={k}>
+          <Art scene={k} era={s.era} />
+          <div>
+            <b>
+              {names[k]} · {['教练', '宿敌', '经纪人', '吉祥物'][i]}
+            </b>
+            　<small>信任 {s.v[k]}</small>
+            <p>{s.memory[k]}</p>
+          </div>
+        </div>
+      ))}
+    </>
+  )
+}
+function Journal({ s }: { s: Life }) {
+  return (
+    <>
+      {s.achievements.length > 0 && <p className="rbAward">{s.achievements.join('　/　')}</p>}
+      {s.log.length === 0 ? (
+        <p>第一幕的决定还在你手里。</p>
+      ) : (
+        [...s.log].reverse().map((line, i) => (
+          <div className="rbNote" key={i}>
+            <b>
+              {line.turn + 1}　{line.title} · {line.choice}
+            </b>
+            <p>{line.result}</p>
+            <small>{line.changes.join('　')}</small>
+          </div>
+        ))
+      )}
+    </>
+  )
+}
+function Conclusion({ s }: { s: Life }) {
+  return (
+    <div className="rbEnd">
+      <div className="rbPrint">
+        YBA　/　人生档案{' '}
+        <span>
+          {Number(eras[s.era][1])} — {Number(eras[s.era][1]) + 4}
+        </span>
+      </div>
+      <Art scene={s.flags.includes('duo') ? 'mascot' : 'hero'} era={s.era} />
+      <h1>{s.ending}</h1>
+      <b>
+        {s.start.name}　/　{origins[s.origin]} → {status(s)}　/　{s.wins} 胜 {s.titles} 冠
+      </b>
+      <p>
+        你在{eras[s.era][0]}时代醒来，以「{talents[s.skills[0]][0]}」起步。
+        {s.flags.includes('defied') ? '你亲手撕掉了上一世的退役预告。' : ''}
+        {s.flags.includes('benchBoss') ? '你在球员合同上加上了教练的职责。' : ''}
+        {s.flags.includes('history') ? '你改写了运球的历史。' : ''}
+        {s.flags.includes('quit') ? '你亲手批准了系统的辞职信。' : ''}
+        {s.flags.includes('friends') ? '当年的宿敌成了最可靠的搭档。' : ''}
+        {s.flags.includes('duo') ? '大橘的爪印和你的名字留在同一份合同上。' : ''}
+        最后一年，你在{s.team}打完了最后一球。{s.log.at(-1)?.result}
+      </p>
+      <p>{s.skills.map((i) => talents[i][0]).join(' · ')}</p>
+    </div>
+  )
+}
+function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show }) {
+  const [delta, drag] = useState(0)
+  const start = useRef<number | null>(null)
+  const extra = special(s)
+  const left = s.card.left[0],
+    right = s.card.right[0]
+  const note = s.log.at(-1)
+  return (
+    <div className="rbHand">
+      <div className="rbPrint">
+        <span>
+          {Number(eras[s.era][1]) + year(s)}　/　{eras[s.era][0]}时代
+        </span>
+        <span>
+          第 {s.turn + 1} / {length} 幕
+        </span>
+      </div>
+      <div className="rbTrack">
+        <i style={{ width: (100 * s.turn) / length + '%' }} />
+      </div>
+      <article
+        key={'card-' + s.turn}
+        className={'rbCard' + (major(s) ? ' rbImportant' : '')}
+        style={{ transform: 'translateX(' + delta + 'px) rotate(' + delta / 18 + 'deg)' }}
+        onPointerDown={(e) => {
+          if (!e.isPrimary || e.button !== 0) return
+          start.current = e.clientX
+          e.currentTarget.setPointerCapture(e.pointerId)
+        }}
+        onPointerMove={(e) => {
+          if (start.current !== null && e.isPrimary)
+            drag(Math.max(-120, Math.min(120, e.clientX - start.current)))
+        }}
+        onPointerCancel={() => {
+          start.current = null
+          drag(0)
+        }}
+        onPointerUp={(e) => {
+          if (start.current === null || !e.isPrimary) return
+          const d = e.clientX - start.current
+          start.current = null
+          drag(0)
+          if (Math.abs(d) > 60) act(d > 0 ? 'right' : 'left')
+        }}
+      >
+        <Art scene={s.card.face} era={s.era} />
+        {Math.abs(delta) > 24 && <div className="rbGesture">{delta < 0 ? left : right}</div>}
+        <div className="rbText">
+          <div>
+            {s.card.id === 'game'
+              ? '关键球'
+              : major(s)
+                ? '命运转折'
+                : '第 ' + (year(s) + 1) + ' 季'}
+            　/　{['新秀', '磨合', '突破', '巅峰', '终章'][year(s)]}
+          </div>
+          <h2>{s.card.title}</h2>
+          <p>{s.card.text}</p>
+        </div>
+      </article>
+      <div className="rbChoices">
+        {(['left', 'right'] as const).map((key) => (
+          <button key={key} onClick={() => act(key)} disabled={!!blocked(s, key)}>
+            {key === 'left' && <ArrowLeft />}
+            <span>
+              {s.card[key][0]}
+              {blocked(s, key) && <small>{blocked(s, key)}</small>}
+            </span>
+            {key === 'right' && <ArrowRight />}
+          </button>
+        ))}
+      </div>
+      <div className="rbTools">
+        {extra && (
+          <button disabled={!!blocked(s, 'special')} onClick={() => act('special')}>
+            <Zap size={16} />
+            {extra.choice[0]}
+            {extra.cost ? ' · ✦' + extra.cost : ''}
+          </button>
+        )}
+        <button onClick={() => show('input')}>
+          自由行动 <ChevronRight size={16} />
+        </button>
+      </div>
+      {note ? (
+        <button
+          className="rbFeedback"
+          aria-live="polite"
+          key={'feedback-' + s.moves.length}
+          onClick={() => show('journal')}
+        >
+          <b>{note.choice}</b> {note.result}
+          <small>{note.changes.join('　')}</small>
+        </button>
+      ) : (
+        <p className="rbTip">左右滑卡、按方向键或点选下方行动</p>
+      )}
+    </div>
+  )
+}
+
+function FreeAction({ s, act }: { s: Life; act: (a: Action) => void }) {
+  const [text, write] = useState('')
+  const action = interpret(text.trim())
+  const why = action ? blocked(s, action) : text ? '暂未识别这个行动，换一种说法。' : ''
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (action && !why) act(action)
+      }}
+    >
+      <p>
+        本地规则判定 · 未连接大模型。
+        {s.card.id === 'game'
+          ? '可以试着指挥五外，消耗 1 点命运。'
+          : '试试约宿敌训练、请吉祥物试训、投资球馆、提议五外、假退役或休整。'}
+      </p>
+      <input
+        className="rbEntry"
+        autoFocus
+        maxLength={80}
+        placeholder="这一次，我想……"
+        value={text}
+        onChange={(e) => write(e.target.value)}
+      />
+      <p>
+        {why ||
+          (action ? '将代替本幕的两个选项，结果取决于当前处境。' : '未识别的行动不会消耗回合。')}
+      </p>
+      <button className="rbMain" disabled={!action || !!why}>
+        执行行动
+      </button>
+    </form>
+  )
+}
+export function Rebirth() {
+  const [book, setBook] = useState(load),
+    [s, set] = useState<Life | null>(null),
+    [panel, show] = useState<Panel>(null)
+  const [inspect, view] = useState<Life | null>(null),
+    [msg, notify] = useState(''),
+    [error, warn] = useState(false),
+    [auto, setAuto] = useState(0)
+  function persist(next: Book) {
+    setBook(next)
+    try {
+      localStorage.setItem(bookKey, JSON.stringify(next))
+      warn(false)
+    } catch {
+      warn(true)
+    }
+  }
+  function save(next: Life) {
+    set(next)
+    persist(remember(book!, next))
+  }
+  function act(a: Action) {
+    if (!s || s.ending) return
+    const why = blocked(s, a)
+    if (why) {
+      notify(why)
+      return
+    }
+    const next = step(s, a)
+    save(next)
+    notify('')
+    show(a === 'draw' ? 'skill' : null)
+    if (next.ending) window.scrollTo(0, 0)
+    if (
+      next.ending ||
+      (auto === 1 && major(next)) ||
+      (auto === 2 &&
+        (next.card.id === 'contract' ||
+          next.card.id === 'revolt' ||
+          next.card.id === 'deadline' ||
+          next.turn % 12 === 11))
+    )
+      setAuto(0)
+  }
+  function home() {
+    set(null)
+    setAuto(0)
+    show(null)
+    notify('')
+    view(null)
+    window.scrollTo(0, 0)
+  }
+  useEffect(() => {
+    if (!s || panel || s.ending) return
+    const key = (e: KeyboardEvent) => {
+      if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return
+      if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        e.preventDefault()
+        setAuto(0)
+        act(e.key === 'ArrowLeft' ? 'left' : 'right')
+      }
+    }
+    window.addEventListener('keydown', key)
+    const timer = auto
+      ? window.setInterval(() => {
+          if (!document.hidden) act(autoChoice(s))
+        }, 1500)
+      : undefined
+    return () => {
+      window.removeEventListener('keydown', key)
+      window.clearInterval(timer)
+    }
+  }, [s, panel, auto])
+  const draw = () => {
+    setAuto(0)
+    act('draw')
+  }
+  const opened = panel === 'archive' ? inspect : s
+  const titles = {
+    bind: '系统觉醒',
+    stats: '人物状态',
+    network: '人物关系',
+    system: '系统面板',
+    input: '自由行动',
+    journal: '人生记录',
+    archive: '往世档案',
+    skill: '技能揭晓',
+    guide: '怎么玩',
+    restart: '重新开局',
+  }
+  const close = () => {
+    show(null)
+    view(null)
+  }
+  const start = (settings: Start) => {
+    save(birth(settings))
+    show('bind')
+    window.scrollTo(0, 0)
+  }
+  return (
+    <div className="rb" data-era={s?.era ?? 2}>
+      <div className="rbNav">
+        <button className="rbTitle" onClick={home}>
+          <span className="logo" />
+          <b>YBA</b>
+          <span>无限重生</span>
+        </button>
+        <div>
+          {s && !s.ending && (
+            <button onClick={home}>
+              <History size={16} />
+              存档首页
+            </button>
+          )}
+          {s && (
+            <button aria-label="游戏说明" onClick={() => show('guide')}>
+              <BookOpen size={17} />
+            </button>
+          )}
+          {!s && (
+            <a href="#classic">
+              经典模式 <ChevronRight size={16} />
+            </a>
+          )}
+        </div>
+      </div>
+      {!book && <p role="alert">无法读取重生存档，已停止写入以保护原记录。经典模式仍可使用。</p>}
+      {error && book && (
+        <button role="alert" onClick={() => persist(book)}>
+          自动保存失败，点击重试。请勿刷新。
+        </button>
+      )}
+      {!s ? (
+        <Landing play={start} resume={() => set(restore(book!.current!))} show={show} book={book} />
+      ) : s.ending ? (
+        <div className="rbCurtain">
+          <Conclusion s={s} />
+          <button className="rbMain" onClick={home}>
+            再活一世 <ArrowRight />
+          </button>
+          <div className="rbSplit">
+            <button onClick={() => show('journal')}>查看一生</button>
+            <button onClick={() => show('network')}>最后的关系</button>
+          </div>
+        </div>
+      ) : (
+        <div className="rbBoard">
+          <aside>
+            <Reality s={s} show={show} />
+          </aside>
+          <div className="rbCenter">
+            <div className="rbMobile">
+              <button onClick={() => show('stats')}>
+                <Activity size={15} />
+                状态
+              </button>
+              <button onClick={() => show('network')}>
+                <Users size={15} />
+                关系
+              </button>
+              <button onClick={() => show('system')}>
+                <Flame size={15} />
+                系统 · {s.tickets} 券
+              </button>
+            </div>
+            {msg && (
+              <button className="rbMsg" onClick={() => notify('')}>
+                {msg} ×
+              </button>
+            )}
+            <Hand
+              s={s}
+              act={(a) => {
+                setAuto(0)
+                act(a)
+              }}
+              show={show}
+            />
+            <div className="rbSpeed">
+              {auto ? (
+                <button onClick={() => setAuto(0)}>
+                  <Pause size={14} />
+                  暂停推进
+                </button>
+              ) : (
+                <>
+                  <button onClick={() => setAuto(1)} disabled={major(s)}>
+                    <ChevronsRight size={16} />
+                    只管关键
+                  </button>
+                  <button onClick={() => setAuto(2)}>
+                    <ChevronsRight size={16} />
+                    自动人生
+                  </button>
+                </>
+              )}
+              <small>{error ? '未保存' : '已自动保存'}</small>
+            </div>
+          </div>
+          <aside>
+            <System s={s} draw={draw} />
+          </aside>
+        </div>
+      )}
+      {panel && (
+        <Modal title={titles[panel]} close={close}>
+          {panel === 'guide' && (
+            <>
+              <p>
+                每世 5 季，每季 12
+                幕。左滑、右滑、方向键或点选行动。每四幕有一场关键球，前两场至少赢一场才能打当季冠军战。第五季结束后生成个人档案。
+              </p>
+              <p>
+                每个系统有自己的任务。积累技能券抽取不重复的能力，用命运点干预剧情。自由行动使用本地规则，提出行动前可查看支持范围。
+              </p>
+              <p>
+                「只管关键」自动处理日常选择，比赛和稀有事件停下。「自动人生」会在赛季决战等转折暂停。关闭网页后不会继续运行。
+              </p>
+              <p>
+                保留一份当前人生和最近 20
+                份结局。经典模式的三个存档独立保存。进度仅在本浏览器内有效。
+              </p>
+            </>
+          )}
+          {panel === 'restart' && book && (
+            <>
+              <p>将放弃尚未结束的这一世。已完成的档案和经典模式不会受影响。</p>
+              <button
+                className="rbMain"
+                onClick={() => {
+                  persist({ version: 1, past: book.past })
+                  home()
+                }}
+              >
+                确认放弃本世
+              </button>
+            </>
+          )}
+          {panel === 'archive' &&
+            (opened ? (
+              <>
+                <Conclusion s={opened} />
+                <Network s={opened} />
+                <Journal s={opened} />
+              </>
+            ) : book?.past.length ? (
+              book.past.map((r, i) => {
+                const life = restore(r)
+                return (
+                  <button className="rbArchive" key={i} onClick={() => view(life)}>
+                    {life.start.name} · {life.ending}
+                    <span>{life.titles} 冠 ›</span>
+                  </button>
+                )
+              })
+            ) : (
+              <p>第一世结束后，档案会保存在这里。</p>
+            ))}
+          {s && panel === 'stats' && <Reality s={s} show={show} />}
+          {s && panel === 'system' && <System s={s} draw={draw} />}
+          {s && panel === 'journal' && <Journal s={s} />}
+          {s && panel === 'network' && <Network s={s} />}
+          {s && panel === 'input' && <FreeAction s={s} act={act} />}
+          {s && panel === 'skill' && (
+            <div className="rbReveal">
+              <Art scene="system" era={s.era} />
+              <h2>{s.log.at(-1)?.result}</h2>
+              {s.skills
+                .filter((i) => s.log.at(-1)?.result.includes(talents[i][0]))
+                .map((i) => (
+                  <p key={i}>{talents[i][1]}</p>
+                ))}
+              <button className="rbMain" onClick={close}>
+                收下奖励
+              </button>
+            </div>
+          )}
+          {s && panel === 'bind' && (
+            <div className="rbReveal">
+              <Art scene="system" era={s.era} />
+              <h2>{systems[s.system][0]}</h2>
+              <p>「{systems[s.system][1]}」</p>
+              <b>
+                {s.start.name} · {s.age} 岁 · {origins[s.origin]} · {s.team}
+              </b>
+              <p>
+                {eras[s.era][1]} 年　{eras[s.era][2]}
+                <br />
+                初始能力　{talents[s.skills[0]][0]} · {talents[s.skills[0]][1]}
+              </p>
+              <button className="rbMain" onClick={close}>
+                进入第一幕 <ArrowRight />
+              </button>
+            </div>
+          )}
+        </Modal>
+      )}
+    </div>
+  )
+}

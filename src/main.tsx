@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { Rebirth } from './rebirth/Rebirth.tsx'
+import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BookOpen, FolderOpen, CloudCheck, TriangleAlert, Plus } from 'lucide-react'
 import { teams } from './game/league.ts'
@@ -33,6 +34,16 @@ function load(slot: number) {
 }
 type Screen = { match: Match; input: Input; next?: Career }
 function App() {
+  const [classic, setClassic] = useState(location.hash === '#classic')
+  useEffect(() => {
+    const route = () => setClassic(location.hash === '#classic')
+    window.addEventListener('hashchange', route)
+    return () => window.removeEventListener('hashchange', route)
+  }, [])
+  return classic ? <Classic /> : <Rebirth />
+}
+
+function Classic() {
   const [career, setCareer] = useState<Career | null>(null)
   const [quiet, setQuiet] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [slot, setSlot] = useState(0)
@@ -92,6 +103,11 @@ function App() {
               YBA <em>MANAGER</em>
             </strong>
             <span className="alpha">V0.3 ALPHA 2</span>
+            {!career && (
+              <a href="#rebirth" className="backRebirth">
+                无限重生
+              </a>
+            )}
           </div>
           <div className="row tools">
             {career && (
@@ -188,9 +204,9 @@ function App() {
               </p>
               <h3>03　争夺总冠军</h3>
               <p>
-                常规赛主客场双循环，奇数队有轮空。两种生涯都能选「模拟至常规赛结束」，跳过逐轮训练和临场选择，查看战绩与首轮对阵。NBA 模拟赛季每队 58
-                场，东西区各取前八。原创和扩军档全联盟取 4、8 或 16 队。每轮高排名对低排名
-                单场淘汰，总决赛三局两胜。出局后仍可观战至冠军产生。
+                常规赛主客场双循环，奇数队有轮空。两种生涯都能选「模拟至常规赛结束」，跳过逐轮训练和临场选择，查看战绩与首轮对阵。NBA
+                模拟赛季每队 58 场，东西区各取前八。原创和扩军档全联盟取 4、8 或 16
+                队。每轮高排名对低排名 单场淘汰，总决赛三局两胜。出局后仍可观战至冠军产生。
               </p>
               <h3>04　保存进度</h3>
               <p>
@@ -232,7 +248,11 @@ function App() {
                           prepare(null)
                           top()
                         }
-                      } else if (c && c !== 'error' && (!error || confirm('当前进度未保存，确定读取？')))
+                      } else if (
+                        c &&
+                        c !== 'error' &&
+                        (!error || confirm('当前进度未保存，确定读取？'))
+                      )
                         enter(c, i)
                     }}
                   >
