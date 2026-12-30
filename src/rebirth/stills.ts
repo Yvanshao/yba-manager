@@ -32,6 +32,13 @@ export const labels: Record<Plate, string> = {
 }
 const scenes: Partial<Record<string, Plate>> = {
   start: 'tunnel',
+  radioDay: 'clock',
+  shadow: 'duel',
+  frequency: 'chalk',
+  doublePay: 'shoes',
+  blackout: 'tunnel',
+  lastCall: 'clock',
+  shadowEnd: 'duel',
   seat: 'bus',
   ticket: 'ticket',
   contract: 'cat',
@@ -67,6 +74,10 @@ export function moment(s: Life, index: number): Plate | undefined {
   if (scene === 'start') return act === 'right' ? 'ticket' : act === 'left' ? 'duel' : 'tunnel'
   if (scene === 'heir') return s.start.relic
   if (
+    scene === 'radioDay' ||
+    scene === 'shadow' ||
+    scene === 'lastCall' ||
+    scene === 'shadowEnd' ||
     scene === 'seat' ||
     scene === 'lesson' ||
     scene === 'back' ||

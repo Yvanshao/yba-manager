@@ -1,3 +1,5 @@
+import { route, routeCard, routePlan } from './routes.ts'
+import { nbaLife } from './nba.ts'
 import type { Life, Action } from './engine.ts'
 import type { Card, Choice } from './cards.ts'
 
@@ -40,6 +42,18 @@ export function identity(s: Life) {
   return role < 0 ? '' : vocations[role]
 }
 const ids = [
+  'radioDay',
+  'shadow',
+  'frequency',
+  'broadcast',
+  'receiver',
+  'deadAir',
+  'lastCall',
+  'mirrorStep',
+  'reverse',
+  'doublePay',
+  'blackout',
+  'shadowEnd',
   'chair',
   'stamp',
   'archive',
@@ -125,7 +139,11 @@ export function scene3(s: Life, roll: number): Card | undefined {
           ? '小徒弟把椅子往场边一挪，空出一道传球线。'
           : '路野调转了那张旧图。你一直在防一把空椅子。') +
         '队里送来一张临时球员证。' +
-        (s.seasonWins ? '你们还可以争冠。' : '下一场只能打保级战。') +
+        (s.seasonWins
+          ? '你们还可以争冠。'
+          : nbaLife(s)
+            ? '下一场是赛季收官战。'
+            : '下一场只能打保级战。') +
         '你要用什么身份回去？',
       left: [
         '穿回旧球衣',
@@ -139,12 +157,17 @@ export function scene3(s: Life, roll: number): Card | undefined {
       ],
     }
   if (t % 4 === 3 || s.story?.suspended) return
-  if (t === 4)
+  const side = routeCard(s)
+  if (side) return side
+  if (t === 4 && route(s.start) === 'ticket')
     return {
       id: 'archive',
       face: s.era === 3 ? 'system' : 'street',
       title: ['篮下悬赏', '丢失的一帧', '最后一个中锋', '天花板上的球'][s.era],
-      text: challenges[s.era],
+      text:
+        nbaLife(s) && s.era === 1
+          ? challenges[1].replace('主场', '绿军常规赛主场')
+          : challenges[s.era],
       left: [
         '反着来，切篮下',
         { training: 1, health: -3 },
@@ -219,6 +242,7 @@ export function scene3(s: Life, roll: number): Card | undefined {
     }
   }
   if (
+    (route(s.start) === 'ticket' || !s.start.previous?.includes('leave') || s.v.party >= 4) &&
     t >= 28 &&
     t <= 30 &&
     !done('leave') &&
@@ -294,7 +318,7 @@ export function scene3(s: Life, roll: number): Card | undefined {
       left: ['撤销交易', {}, '你踩回地板，高点干拔随泡泡消失。'],
       right: ['保留干拔', { fame: 15, mind: -5 }, '你成为全联盟唯一必须倒着绕开禁区的射手。'],
     }
-  if (t >= 48 && t <= 54 && !done('returnLeg'))
+  if (t >= 48 && t <= 54 && !done('returnLeg') && route(s.start) === 'ticket')
     return {
       id: 'returnLeg',
       face: 'team',
@@ -379,7 +403,12 @@ export function branch(s: Life, old: Life, a: Action, notes: string[]) {
       if (s.titles > old.titles) mark('legacyChamp')
     }
     if (debt(old)) mark('bill')
-    if (s.turn === 7 && s.wins > old.wins && a === (has(s, 'inside') ? 'left' : 'right')) {
+    if (
+      s.turn === 7 &&
+      route(s.start) === 'ticket' &&
+      s.wins > old.wins &&
+      a === (has(s, 'inside') ? 'left' : 'right')
+    ) {
       mark('changed')
       s.achievements.push('改写街区剧本')
     }
@@ -392,7 +421,11 @@ export function matchBonus(s: Life, a: Action, style: string, notes: string[]) {
     n += x
   }
   const move = has(s, 'inside') ? 'drive' : 'long'
-  if (s.turn === 7 && style === move) gain(0.13, '年代挑战 · 练过的出手')
+  const plan = routePlan(s)
+  if (plan && style === plan.move)
+    gain(plan.bonus, plan.tag + (plan.bonus < 0 ? ' · 招式被识破' : ' · 预演生效'))
+  if (s.turn === 7 && route(s.start) === 'ticket' && style === move)
+    gain(0.13, '年代挑战 · 练过的出手')
   if (
     s.turn === 59 &&
     ((style === move && has(s, 'repeat')) ||
@@ -409,6 +442,14 @@ export function matchBonus(s: Life, a: Action, style: string, notes: string[]) {
   return Math.min(0.3, n)
 }
 export function forkLead(s: Life) {
+  const plan = routePlan(s)
+  if (plan)
+    return (
+      plan.tag +
+      '，' +
+      (plan.move === 'long' ? '远投' : plan.move === 'dish' ? '分球' : '突破') +
+      (plan.bonus > 0 ? '有利。' : '易被识破。')
+    )
   if (s.turn === 7) return has(s, 'inside') ? '街区挑战，攻筐有利。' : '街区挑战，远投有利。'
   if (s.turn === 59)
     return (has(s, 'inside') !== has(s, 'counter') ? '攻筐' : '远投') + '能破解旧招。'
@@ -455,7 +496,9 @@ export function voices3(s: Life, a: Action) {
           : '路野 · 从明天开始，我只守你外线。'
     case 'heir':
       return left
-        ? '旧日回声 · 决赛或保级战时，记得叫我。'
+        ? nbaLife(s)
+          ? '旧日回声 · 赛季最后一战，记得叫我。'
+          : '旧日回声 · 决赛或保级战时，记得叫我。'
         : '旧日回声 · 只要信物还在，交易就有反悔的机会。'
   }
 }

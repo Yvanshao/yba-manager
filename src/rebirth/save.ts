@@ -1,3 +1,4 @@
+import { clubs } from './seasons.ts'
 import { keepsakes, type Relic } from './forks.ts'
 import { birth, step, type Action, type Life, type Start } from './engine.ts'
 export const bookKey = 'yba:rebirth:book:1'
@@ -23,6 +24,13 @@ export function restore({ start, moves }: RecordLife) {
     !valid(start.origin, 4) ||
     !valid(start.era, 4) ||
     !valid(start.system, 3) ||
+    (start.previous !== undefined &&
+      (start.story !== 3 ||
+        !Array.isArray(start.previous) ||
+        start.previous.length !== 60 ||
+        start.previous.some((x) => typeof x !== 'string' || !/^[a-zA-Z0-9]{1,32}$/.test(x)))) ||
+    (start.nba !== undefined &&
+      (start.story !== 3 || start.era === 3 || !valid(start.nba, clubs[start.era]?.length ?? 0))) ||
     !Array.isArray(moves) ||
     moves.length > 140
   )

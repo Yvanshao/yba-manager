@@ -1,0 +1,187 @@
+.rbYears {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  margin: 12px 0 8px;
+}
+.rb .rbYears button {
+  padding: 4px 1px;
+  justify-content: center;
+  background: #19333b;
+  color: var(--paper);
+  font-weight: 800;
+  border-radius: 0;
+  flex-wrap: wrap;
+  gap: 2px;
+  line-height: 1.2;
+}
+.rb .rbYears button span {
+  font-size: 10px;
+  display: block;
+  width: 100%;
+}
+.rb .rbYears button[aria-pressed='true'],
+.rb .rbYears button:hover:not(:disabled) {
+  background: var(--mint);
+  color: var(--coal);
+}
+.rbGazette {
+  background: var(--paper);
+  color: var(--coal);
+  text-align: left;
+  padding: 12px 15px;
+  border-top: 5px solid var(--flare);
+  margin: 8px 0 13px;
+  line-height: 1.6;
+  font-size: 14px;
+}
+.rb .rbDateline {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font:
+    800 15px/1.4 'Barlow Condensed',
+    sans-serif;
+  letter-spacing: 1px;
+  border-bottom: 1px solid currentColor;
+  padding-bottom: 5px;
+}
+.rbDateline span {
+  font-size: 11px;
+}
+.rb .rbGazette h3 {
+  font-size: clamp(19px, 2.5vw, 24px);
+  margin: 8px 0;
+  line-height: 1.25;
+  color: var(--coal);
+}
+.rb .rbGazette b {
+  display: inline-block;
+  font-size: 12px;
+  background: var(--coal);
+  color: var(--paper);
+  margin-right: 7px;
+  padding: 0 5px;
+  vertical-align: 1px;
+}
+.rbCoasts {
+  display: grid;
+  gap: 6px;
+}
+.rbShift {
+  margin: 8px 0;
+}
+.rb .rbResult {
+  padding-top: 7px;
+  border-top: 1px dashed currentColor;
+  font-weight: 900;
+}
+.rb .rbGazette a,
+.rb .rbGazette a:hover {
+  color: #24525b;
+  text-decoration: underline;
+  font-size: 13px;
+  min-height: 30px;
+}
+.rb .rbTicker,
+.rb .rbTicker:hover:not(:disabled) {
+  display: flex;
+  justify-content: space-between;
+  text-align: left;
+  background: #132b33;
+  border-left: 4px solid var(--flare);
+  width: 100%;
+  border-radius: 0;
+  color: var(--paper);
+  padding: 7px 11px;
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+.rbTicker b,
+.rbTicker strong {
+  color: var(--mint);
+  white-space: nowrap;
+}
+.rbTicker strong {
+  margin-right: 9px;
+  display: inline-block;
+}
+.rb .rbTicker:hover b {
+  text-decoration: underline;
+}
+.rbMatches {
+  margin: 10px 0 16px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.rbMatches h3 {
+  font-size: 15px;
+  color: var(--mint);
+  margin: 12px 0 6px;
+}
+.rbMatches > div {
+  padding: 8px 0;
+  border-top: 1px solid #36535a;
+}
+.rb .rbNBAHint {
+  display: block;
+  line-height: 1.6;
+  margin: 6px 0 12px;
+}
+.rb .rbHeadline {
+  font-size: 13px;
+  color: #87422c;
+  font-weight: 900;
+  margin-bottom: 4px;
+}
+.rb .rbFields {
+  margin-top: 12px;
+}
+.rbLaunch {
+  min-width: 0;
+}
+.rb .rbChronicle .rbYears button {
+  min-height: 46px;
+}
+@media (min-width: 901px) {
+  .rb .rbLanding {
+    margin-top: clamp(18px, 4vh, 50px);
+    gap: 5%;
+    grid-template-columns: 1.24fr 1fr;
+  }
+}
+@media (max-width: 540px) {
+  .rb .rbGazette {
+    font-size: 13px;
+    padding: 10px 12px;
+  }
+  .rbTicker strong {
+    display: block;
+  }
+  .rb .rbTicker {
+    padding: 6px 9px;
+  }
+  .rb .rbYears button {
+    font-size: 13px;
+  }
+  .rb .rbYears {
+    margin-top: 8px;
+  }
+}
+.rbReplay {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  font-size: 13px;
+  cursor: pointer;
+}
+.rbReplay input {
+  accent-color: var(--mint);
+  width: 18px;
+  height: 18px;
+}
+.rbReplay small {
+  margin-left: auto;
+}

@@ -1,3 +1,6 @@
+import { Bulletin, EraReport, LeagueBar, Meetings } from './EraReport.tsx'
+import { clubs, issues } from './seasons.ts'
+import { nbaLife, guest, seasonIndex } from './nba.ts'
 import { Scene, Highlight, Gallery } from './Gallery.tsx'
 import { cue, playCue } from './cues.ts'
 import {
@@ -49,6 +52,7 @@ import {
   year,
   interpret,
   major,
+  familiar,
   special,
   autoChoice,
   type Life,
@@ -68,6 +72,7 @@ function load(): Book | null {
   }
 }
 type Panel =
+  | 'league'
   | 'after'
   | 'bind'
   | 'stats'
@@ -151,20 +156,22 @@ function Landing({
   book: Book | null
   show: Show
 }) {
-  const [era, age] = useState(-1),
+  const [era, age] = useState(2),
+    [club, setClub] = useState(-1),
     [origin, setOrigin] = useState(-1),
     [system, setSystem] = useState(-1),
     [name, setName] = useState('')
   const latest = book?.past[0]
   const active = book?.current ? restore(book.current) : null
   const [custom, toggle] = useState(false)
-  const visual = active?.era ?? (!custom || era < 0 ? 2 : era)
+  const teammate = issues[era]?.[0].stars.find(([index]) => index === club)?.[1]
+  const visual = active?.era ?? (era < 0 ? 2 : era)
   return (
     <div className="rbLanding">
       <div className="rbCover" data-era={visual}>
         <div className="rbPrint">
           <span>YBA　/　命运特刊</span>
-          <span>VOL. 04　✦　RE:BIRTH</span>
+          <span>VOL. 05　✦　RE:BIRTH</span>
         </div>
         <div className="rbCoverTitle">
           无限重生<span>∞</span>
@@ -172,7 +179,7 @@ function Landing({
         <Art scene="hero" era={visual} />
         <div className="rbMotto">你可以开挂，但命运永远不会按照剧本发展。</div>
       </div>
-      <div className="rbLaunch">
+      <div className="rbLaunch" data-era={visual}>
         <div className="rbKicker">
           <Orbit size={18} /> {active ? '未完待续' : '篮球人生模拟'}　 /　
           {active ? 'RESUME' : 'NEW LIFE'}
@@ -185,6 +192,10 @@ function Landing({
             <p>
               {eras[active.era][0]}时代　·　{active.team}　·　{status(active)}
             </p>
+            <Bulletin era={active.era} season={year(active)} />
+            {active.era < 3 && !nbaLife(active) && (
+              <small>这份旧档保留原创球队。下一世可进入 NBA 剧情。</small>
+            )}
             <div className="rbResume">
               <b>
                 第 {active.turn + 1} 幕　{active.card.title}
@@ -204,8 +215,40 @@ function Landing({
         ) : (
           <>
             <h1>下一世，你是谁？</h1>
-            <p>五个赛季，六十次选择。一场失手可能让你丢掉首发，也可能唤醒一个不太靠谱的系统。</p>
+            <div className="rbYears" aria-label="选择年代">
+              {[0, 1, 2, 3, -1].map((i) => (
+                <button
+                  key={i}
+                  aria-pressed={i === era}
+                  onClick={() => {
+                    age(i)
+                    setClub(-1)
+                  }}
+                >
+                  {eras[i]?.[1] ?? '随机'}
+                </button>
+              ))}
+            </div>
+            <Bulletin era={era} />
+            {era === 3 ? (
+              <p>2048 · 原创未来联盟。越过最外圈，远投可以拿四分。</p>
+            ) : era < 0 ? (
+              <p>随机进入三个 NBA 年代或 2048 原创未来联盟。</p>
+            ) : (
+              <small className="rbNBAHint">
+                {eras[era][2]}　/　五季六十幕 · 球星互动与赛果为虚构
+              </small>
+            )}
+            {latest && <small className="rbNBAHint">再活一世 · 新的开场与前世未见的故事优先</small>}
             <div className="rbFields">
+              {clubs[era] && (
+                <Setting name="NBA 主队" options={clubs[era]} selected={club} change={setClub} />
+              )}
+              {clubs[era] && club >= 0 && (
+                <small className="rbNBAHint">
+                  {teammate ? '揭幕战队友 · ' + teammate : '揭幕战将与当季球星交手'}
+                </small>
+              )}
               <label>
                 姓名
                 <input
@@ -217,16 +260,10 @@ function Landing({
               </label>
               <button className="rbSwitch" onClick={() => toggle(!custom)} aria-expanded={custom}>
                 <Shuffle size={17} />
-                {custom ? '改用全随机' : '自选年代、身份与系统'} <ChevronRight size={16} />
+                {custom ? '随机身份与系统' : '自选身份与系统'} <ChevronRight size={16} />
               </button>
               {custom && (
                 <>
-                  <Setting
-                    name="年代"
-                    options={eras.map((a) => a[0] + ' · ' + a[1])}
-                    selected={era}
-                    change={age}
-                  />
                   <Setting name="身份" options={origins} selected={origin} change={setOrigin} />
                   <Setting
                     name="系统"
@@ -234,7 +271,6 @@ function Landing({
                     selected={system}
                     change={setSystem}
                   />
-                  {era >= 0 && <small>{eras[era][2]}</small>}
                 </>
               )}
             </div>
@@ -249,13 +285,15 @@ function Landing({
                 play({
                   name: name.trim() || ['沈望', '洛一', '顾北', '乔星', '秦风', '江照'][seed % 6],
                   seed,
-                  era: custom ? era : -1,
+                  ...(latest ? { previous: restore(latest).seen } : {}),
+                  era,
+                  ...(era === 3 ? {} : { nba: club }),
                   origin: custom ? origin : -1,
                   system: custom ? system : -1,
                 })
               }}
             >
-              {custom ? '开启这一世' : '抽取我的人生'} <ArrowRight />
+              {era < 0 ? '抽取我的人生' : '开启这一世'} <ArrowRight />
             </button>
           </>
         )}
@@ -397,6 +435,7 @@ function Voices({ s }: { s: Life }) {
 function Network({ s }: { s: Life }) {
   return (
     <>
+      <Meetings s={s} />
       {people.map((k, i) => (
         <div className="rbFriend" key={k}>
           <Art scene={k} era={s.era} />
@@ -417,6 +456,7 @@ function Journal({ s }: { s: Life }) {
   return (
     <>
       <Gallery s={s} />
+      {s.ending && s.era < 3 && <EraReport s={s} />}
       {s.story &&
         threads(s).map((t) => (
           <div className="rbThread" key={t}>
@@ -472,9 +512,13 @@ function Conclusion({ s }: { s: Life }) {
         {s.flags.includes('lecture') ? '那堂空圈公开课，后来成了全队的必修课。' : ''}
         {s.start.story === 3 && (
           <>
-            {s.flags.includes('changed')
-              ? '第一季，你用练过的出手改写了街区的篮球故事。'
-              : '第一季的尝试留在了对手的防守教材里。'}
+            {s.seen.includes('radioDay')
+              ? '你的名字留在午夜台的最后一段录音里。'
+              : s.seen.includes('shadow')
+                ? '那张合影里多出来的人，穿着你的旧鞋。'
+                : s.flags.includes('changed')
+                  ? '第一季，你用练过的出手改写了街区的篮球故事。'
+                  : '第一季的尝试留在了对手的防守教材里。'}
             {s.flags.includes('back') ? '你曾离开职业赛场一场，又带着第六把椅子的秘密归队。' : ''}
             {debt(s) ? '你把突破留给了系统。' : ''}
             {s.flags.includes('spent') ? '前世的掩护，替你挡下了这一世的追兵。' : ''}
@@ -516,6 +560,7 @@ function After({ s, close }: { s: Life; close: () => void }) {
             待续 · {t}
           </div>
         ))}
+      {line.finish && s.turn % 12 === 0 && !s.ending && <Bulletin era={s.era} season={year(s)} />}
       <button className="rbMain" autoFocus onClick={close}>
         {s.ending
           ? '查看这一生'
@@ -559,6 +604,7 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
       <div className="rbTrack">
         <i style={{ width: (100 * s.turn) / length + '%' }} />
       </div>
+      <LeagueBar s={s} open={() => show('league')} />
       <article
         key={'card-' + s.turn}
         className={
@@ -615,6 +661,12 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
               {diagram ? '看现场' : '看站位'}
             </button>
           )}
+          {nbaLife(s) && (
+            <div className="rbHeadline">
+              {s.team}　/　
+              {s.card.id === 'nbaStar' || s.card.id === 'game' ? 'NBA 虚构剧情' : '平行人生'}
+            </div>
+          )}
           <h2>{s.card.title}</h2>
           {s.card.id === 'archive' && (
             <aside className="rbFact">
@@ -660,7 +712,7 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
             {extra.cost ? ' · ✦' + extra.cost : ''}
           </button>
         )}
-        {forkCard(s) || (s.story && scripted(s.card.id)) ? (
+        {s.card.id === 'nbaStar' || forkCard(s) || (s.story && scripted(s.card.id)) ? (
           <button onClick={() => show('journal')}>
             回顾前情 <History size={16} />
           </button>
@@ -731,6 +783,7 @@ export function Rebirth() {
     [msg, notify] = useState(''),
     [error, warn] = useState(false),
     [auto, setAuto] = useState(0)
+  const [skip, setSkip] = useState(false)
   const relic = book?.nextRelic
   function choose(value?: Relic) {
     if (book && !book.current) persist({ ...book, nextRelic: value })
@@ -782,6 +835,7 @@ export function Rebirth() {
       (auto === 1 && major(next)) ||
       (auto === 2 &&
         (next.card.id === 'contract' ||
+          next.card.id === 'nbaStar' ||
           next.card.id === 'revolt' ||
           next.card.id === 'deadline' ||
           forkCard(next) ||
@@ -792,6 +846,7 @@ export function Rebirth() {
   }
   function home() {
     set(null)
+    setSkip(false)
     setAuto(0)
     show(null)
     notify('')
@@ -809,22 +864,28 @@ export function Rebirth() {
       }
     }
     window.addEventListener('keydown', key)
-    const timer = auto
-      ? window.setInterval(() => {
-          if (!document.hidden) act(autoChoice(s), true)
-        }, 1500)
-      : undefined
+    const fast = !auto && skip && familiar(s)
+    const timer =
+      auto || fast
+        ? window.setInterval(
+            () => {
+              if (!document.hidden) act(autoChoice(s), true)
+            },
+            fast ? 700 : 1500,
+          )
+        : undefined
     return () => {
       window.removeEventListener('keydown', key)
       window.clearInterval(timer)
     }
-  }, [s, panel, auto])
+  }, [s, panel, auto, skip])
   const draw = () => {
     setAuto(0)
     act('draw')
   }
   const opened = panel === 'archive' ? inspect : s
   const titles = {
+    league: 'NBA 联盟局势',
     after: '这一刻的回响',
     bind: '系统觉醒',
     stats: '人物状态',
@@ -951,6 +1012,13 @@ export function Rebirth() {
               }}
               show={show}
             />
+            {s.start.previous && (
+              <label className="rbReplay">
+                <input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} />
+                {skip && familiar(s) ? '自动选择中 · 取消勾选可停止' : '自动处理上世见过的日常'}
+                <small>剧情和比赛由你决定</small>
+              </label>
+            )}
             <div className="rbSpeed">
               {auto ? (
                 <button onClick={() => setAuto(0)}>
@@ -979,13 +1047,14 @@ export function Rebirth() {
       )}
       {panel && (
         <Modal key={panel} title={titles[panel]} close={close}>
+          {panel === 'league' && s && <EraReport s={s} />}
           {panel === 'after' && s && <After s={s} close={close} />}
 
           {panel === 'guide' && (
             <>
               <p>
-                标明 NBA
-                史实的短句取自历史赛季，其他剧情、人物与赛果均为架空创作。关键选择后先看结果，点击继续或按
+                选择 1964、1986 或 2016 进入 NBA
+                背景。年份按赛季结束年计算。点每幕上方的「联盟局势」切换五年史实，和自己打出的结果对照。揭幕战前可以遇见当季球星。新的轮回会根据上一世的经历调整开场和日常事件。球队和球星用真实名称，互动、转会邀请与赛果均为游戏虚构。关键选择后先看结果，点击继续或按
                 Esc
                 翻篇。在人生记录里翻看生涯相册，点选赛季可以跳到那一年的第一张画面。人物关系保留回声，人生记录里可查尚未完结的线索。需要当面答复的剧情只能选择卡上行动。
               </p>
@@ -997,6 +1066,7 @@ export function Rebirth() {
                 每个系统有自己的任务。积累技能券抽取不重复的能力，用命运点干预剧情。自由行动使用本地规则，提出行动前可查看支持范围。
               </p>
               <p>
+                勾选「自动处理上世见过的日常」会按角色状态代选重复日常，照常结算并写入记录，回到首页后关闭。
                 「只管关键」自动处理日常选择，比赛和稀有事件停下。「自动人生」会在赛季决战等转折暂停。关闭网页后不会继续运行。
               </p>
               <p>
@@ -1062,7 +1132,18 @@ export function Rebirth() {
           )}
           {s && panel === 'bind' && (
             <div className="rbReveal">
-              <Art scene="system" era={s.era} />
+              {nbaLife(s) ? (
+                <>
+                  <Bulletin era={s.era} season={seasonIndex(s)} />
+                  <b>
+                    本季揭幕战 · {guest(s).ally ? '与' : '对阵'}
+                    {guest(s).name}
+                    {guest(s).ally ? '并肩' : ''}
+                  </b>
+                </>
+              ) : (
+                <Art scene="system" era={s.era} />
+              )}
               <h2>{systems[s.system][0]}</h2>
               <p>「{systems[s.system][1]}」</p>
               <b>
@@ -1072,7 +1153,8 @@ export function Rebirth() {
                 {eras[s.era][1]} 年　{eras[s.era][2]}
                 <br />
                 <small>
-                  平行世界 · 原创人物与球队{s.start.relic ? ' · 携带' + relics[s.start.relic] : ''}
+                  {nbaLife(s) ? 'NBA 背景 · 虚构互动与赛果' : '平行世界 · 原创人物与球队'}
+                  {s.start.relic ? ' · 携带' + relics[s.start.relic] : ''}
                 </small>
                 <br />
                 初始能力　{talents[s.skills[0]][0]} · {talents[s.skills[0]][1]}

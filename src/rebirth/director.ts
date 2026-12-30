@@ -1,3 +1,5 @@
+import { route } from './routes.ts'
+import { nbaLife, rivalTeam } from './nba.ts'
 import type { Action, Life } from './engine.ts'
 import type { Card } from './cards.ts'
 
@@ -30,6 +32,10 @@ export function threads(s: Life, from?: number) {
       .filter((t) => from === undefined || t.from === from)
       .map((t) => '第 ' + (t.from + 1) + ' 幕 · ' + prompts[t.id]) ?? []
   if (s.start.story === 3 && from === undefined && !s.ending) {
+    if (route(s.start) === 'radio' && !s.seen.includes('lastCall'))
+      list.push('午夜电台 · 还缺最后一段解说')
+    if (route(s.start) === 'shadow' && !s.seen.includes('shadowEnd'))
+      list.push('影子球员 · 名单上还有一个你')
     if (s.start.relic && !s.seen.includes('heir')) list.push('前世遗物 · 等待认领')
     if (s.flags.includes('leave') && !s.flags.includes('back'))
       list.push('暂别职业赛 · 门票战后回队')
@@ -99,7 +105,12 @@ const future = {
   market: '月城愿意给他整季合同',
   play: '从远处切进篮下',
 }
-export const world = (s: Life) => (s.start.story === 3 && s.era === 3 ? future : worlds[s.era])
+export const world = (s: Life) =>
+  nbaLife(s)
+    ? { ...worlds[s.era], club: rivalTeam(s), market: '对面愿意给他一份正式合同' }
+    : s.start.story === 3 && s.era === 3
+      ? future
+      : worlds[s.era]
 export const scripted = (id: string) =>
   Object.hasOwn(prompts, id) || id === 'interrupt' || id === 'coachChange'
 const has = (s: Life, k: string) => s.flags.includes(k)
@@ -381,7 +392,8 @@ export function direct(old: Life, s: Life, a: Action, notes: string[]) {
     plan('rematch', 6)
   }
   if (id === 'rematch' && path) mark(left ? 'bait' : 'outlet')
-  if (s.v.study >= 2 && s.turn < 43 && id !== 'board') plan('board', 2)
+  if (s.v.study >= (s.start.previous?.includes('board') ? 5 : 2) && s.turn < 43 && id !== 'board')
+    plan('board', 2)
   if (id === 'board' && path) {
     st.test = left ? 'cut' : 'decoy'
     plan('lesson', 3)
@@ -417,10 +429,11 @@ export function direct(old: Life, s: Life, a: Action, notes: string[]) {
 function isEcho(s: Life) {
   return (has(s, 'sync') || has(s, 'smash')) && !has(s, 'echoPlayed')
 }
-const duel = (s: Life) => s.turn % 12 === 7 || isEcho(s)
+const duel = (s: Life) => s.turn % 12 === 7 || (!nbaLife(s) && isEcho(s))
 export function gameLead(s: Life) {
   const { club, foe, mate } = world(s),
     st = s.story!
+  if (s.turn === 59 && route(s.start) !== 'ticket') return ''
   if (s.turn === 59)
     return has(s, 'ticket')
       ? '这一球，上一世你没来得及打。'
@@ -478,7 +491,7 @@ export function reaction(old: Life, s: Life, a: Action, skillName?: string) {
   const left = a === 'left'
   if (id === 'game') {
     const won = s.wins > old.wins
-    if (s.turn === 59 && s.titles === old.titles)
+    if (s.turn === 59 && s.titles === old.titles && route(s.start) === 'ticket')
       return (
         mate +
         ' · ' +

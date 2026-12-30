@@ -1,3 +1,16 @@
+import { aftermath } from './aftermath.ts'
+import { opening, routeEnding } from './routes.ts'
+import {
+  nbaLife,
+  debutClub,
+  gamePlan,
+  offerCard,
+  offers,
+  opponent,
+  scouting,
+  starScene,
+  followup,
+} from './nba.ts'
 import {
   type Relic,
   scene3,
@@ -66,6 +79,8 @@ type NPC = (typeof people)[number]
 type Values = Required<Effect>
 export type Start = {
   story?: 2 | 3
+  nba?: number
+  previous?: string[]
   relic?: Relic
   seed: number
   name: string
@@ -94,6 +109,8 @@ export type Finish = {
   overtime: boolean
   champion: boolean
   target?: string
+  matchup?: { team: string; opponent: string; final: boolean }
+  meeting?: { name: string; team: string; ally: boolean; style?: 'long' | 'dish' }
 }
 type Note = {
   finish?: Finish
@@ -114,6 +131,7 @@ export type Life = {
   age: number
   height: number
   team: string
+  contract?: 'bench' | 'starter'
   v: Values
   memory: Record<NPC, string>
   log: Note[]
@@ -208,7 +226,7 @@ export function birth(start: Start): Life {
     system,
     age: (origin === 3 ? 31 : 18) + roll(4),
     height: (origin === 0 ? 178 : 188) + roll(15),
-    team: pick(['雾港飞鱼', '白川夜航', '山城烈风', '东洲彗星'], rng()),
+    team: debutClub(start, era, pick(['雾港飞鱼', '白川夜航', '山城烈风', '东洲彗星'], rng())),
     v,
     memory: {
       coach: '要你先证明防守。',
@@ -229,7 +247,7 @@ export function birth(start: Start): Life {
     seasonWins: 0,
     flags: [],
     achievements: [],
-    card,
+    card: opening(start) ?? card,
     ending: '',
   }
 }
@@ -406,9 +424,36 @@ function flag(s: Life, f: string) {
 export function gameContext(s: Life) {
   const big = s.turn % 12 === 11
   const final = big && s.seasonWins >= 1
-  const defense = pick(['包夹持球人', '收缩禁区', '扑防外线', '换防慢了一拍'], flip(s, 17))
+  const lastDuel =
+    nbaLife(s) && s.turn % 12 === 7
+      ? s.log.find((l) => l.turn === s.turn - 12 && l.finish)?.finish
+      : undefined
+  const learned = lastDuel?.hit
+    ? lastDuel.play === 'long'
+      ? '扑防外线'
+      : lastDuel.play === 'dish'
+        ? '封锁传球路线'
+        : '收缩禁区'
+    : undefined
+  const defense =
+    learned ?? pick(['包夹持球人', '收缩禁区', '扑防外线', '换防慢了一拍'], flip(s, 17))
   const down = pick(s.era === 0 ? [0, 1, 2] : [0, 1, 2, 2, 3], flip(s, 32))
   const shot = s.era === 0 ? 2 : s.era === 3 ? 4 : 3
+  const plan = gamePlan(s)
+  const receiver =
+    plan?.ally &&
+    plan.style === 'dish' &&
+    (s.era === 0 ||
+      [
+        '斯蒂芬·库里',
+        '拉里·伯德',
+        '凯文·杜兰特',
+        '詹姆斯·哈登',
+        '科怀·伦纳德',
+        '勒布朗·詹姆斯',
+        '迈克尔·乔丹',
+        '科比·布莱恩特',
+      ].includes(plan.name))
   const teammate =
     s.story?.bond === 'promise'
       ? world(s).mate
@@ -416,21 +461,28 @@ export function gameContext(s: Life) {
         ? '大橘'
         : flag(s, 'friends')
           ? '路野'
-          : s.story && ['partner', 'sold'].includes(s.story.bond)
-            ? world(s).mate
-            : '队友阿远'
+          : receiver
+            ? plan.name
+            : s.story && ['partner', 'sold'].includes(s.story.bond)
+              ? world(s).mate
+              : '队友阿远'
   const open =
-    (flag(s, 'motion') && flip(s, 93) < 0.23) || defense === '包夹持球人' || flip(s, 72) < 0.28
+    lastDuel?.hit && lastDuel.play === 'dish'
+      ? false
+      : (flag(s, 'motion') && flip(s, 93) < 0.23) || defense === '包夹持球人' || flip(s, 72) < 0.28
   const score = 72 + Math.floor(flip(s, 29) * 32)
-  return { final, big, defense, down, shot, teammate, open, score }
+  return { final, big, defense, down, shot, teammate, open, score, learned }
 }
 function match(s: Life): Card {
-  const { final, big, defense, down, shot, teammate, open, score } = gameContext(s)
+  const { final, big, defense, down, shot, teammate, open, score, learned } = gameContext(s)
   return {
     id: 'game',
     face: 'game',
-    title:
-      s.start.story === 3 && s.turn === 35 && flag(s, 'back')
+    title: nbaLife(s)
+      ? (final ? 'NBA 总决赛' : big ? '赛季收官战' : s.turn % 12 === 7 ? '季后赛门票' : '揭幕战') +
+        ' · ' +
+        opponent(s, final)
+      : s.start.story === 3 && s.turn === 35 && flag(s, 'back')
         ? final
           ? '复出争冠战'
           : '复出保级战'
@@ -442,6 +494,8 @@ function match(s: Life): Card {
               ? '季后赛门票'
               : '揭幕战',
     text:
+      (learned ? '对手看过你上季门票战的得分录像。' : '') +
+      scouting(s) +
       (s.start.story === 3 ? forkLead(s) : '') +
       (s.story ? gameLead(s) : '') +
       score +
@@ -472,6 +526,18 @@ function match(s: Life): Card {
   }
 }
 function deal(s: Life): Card {
+  if (nbaLife(s) && !s.story?.suspended) {
+    const day = s.turn % 12,
+      season = year(s)
+    const slot =
+      season === 0
+        ? s.start.previous?.length && s.seen[0] !== 'start'
+          ? 1
+          : 2
+        : (s.start.seed >>> season) % 3
+    const met = s.seen.slice(season * 12).includes('nbaStar')
+    if (!met && day >= slot && day <= 2 && (season % 2 === 0 || s.v.role >= 60)) return starScene(s)
+  }
   if (s.start.story === 3) {
     const fork = scene3(s, flip(s, 872))
     if (fork) return fork
@@ -510,7 +576,11 @@ function deal(s: Life): Card {
     rivalry: v.rival >= 57,
     revolt: v.rebellion >= 3,
     hurt: v.health < 29,
-    phone: !(flag(s, 'leave') && !flag(s, 'back')) && s.turn > 10 && v.agent >= 42,
+    phone:
+      !(nbaLife(s) && s.turn % 12 < 3) &&
+      !(flag(s, 'leave') && !flag(s, 'back')) &&
+      s.turn > 10 &&
+      v.agent >= 42,
     glitch: s.turn > 7 && flip(s, 303) < (s.story ? 0.009 : 0.045),
     coachChange:
       !s.story?.pending.some((t) => t.id === 'lesson' || t.id === 'board') &&
@@ -519,7 +589,7 @@ function deal(s: Life): Card {
   }
   const unlocked = secret.filter((c) => rules[c.id] && !seen.includes(c.id))
   if (unlocked.length && (!secret.some((c) => c.id === seen.at(-1)) || flip(s, 86) > 0.65))
-    return pick(unlocked, flip(s, 2))
+    return offerCard(s, pick(unlocked, flip(s, 2)))
   const eligible = cards.filter(
     (c) =>
       (s.start.story !== 3 || c.id !== 'gravity') &&
@@ -528,7 +598,12 @@ function deal(s: Life): Card {
       !seen.slice(-12).includes(c.id),
   )
   const fresh = eligible.filter((c) => !seen.includes(c.id))
-  const drawn = pick(fresh.length ? fresh : eligible, flip(s, 8))
+  const unseen = s.start.previous ? fresh.filter((c) => !s.start.previous!.includes(c.id)) : []
+  if (s.start.previous && (!unseen.length || s.seen.at(-1) === 'game')) {
+    const consequence = aftermath(s)
+    if (consequence) return consequence
+  }
+  const drawn = pick(unseen.length ? unseen : fresh.length ? fresh : eligible, flip(s, 8))
   if (s.story && (flag(s, 'motion') || flag(s, 'mentor'))) {
     const update = (option: Choice): Choice => [
       option[0].replaceAll('梁策', '新教练'),
@@ -564,7 +639,7 @@ export function special(s: Life): Option | undefined {
       style: 'dish',
     }
   }
-  if (forkCard(s) || (s.story && scripted(card.id))) return
+  if (card.id === 'nbaStar' || forkCard(s) || (s.story && scripted(card.id))) return
   if (card.id === 'start')
     return option(
       '倒转十分钟，抢先入场',
@@ -629,7 +704,7 @@ function initiative(s: Life, act: Action): Option | undefined {
     if (act === 'tactic') return { choice: ['临场拉开空间', {}, ''], style: 'trick', cost: 1 }
     return
   }
-  if (s.story && scripted(s.card.id)) return
+  if (s.card.id === 'nbaStar' || (s.story && scripted(s.card.id))) return
   if (act === 'audition' && !flag(s, 'trial') && !s.seen.includes('contract'))
     return option(
       '邀请大橘试训',
@@ -757,13 +832,20 @@ function play(
     (flag(s, 'space') && !long ? 0.08 : 0) +
     (has(7) ? Math.max(0, 0.12 - s.flags.length * 0.012) : 0) +
     (trick ? (s.v.coach >= 45 ? 0.13 : -0.14) : 0)
+  const meeting = gamePlan(s)
+  if (meeting?.style === style) notes.push(meeting.name + ' · 赛前演练生效')
   const adjustment =
+    (meeting?.style === style ? 0.12 : 0) +
     (s.start.story === 3 ? matchBonus(s, action, style, notes) : 0) +
     (s.story ? advantage(s, style, defense, notes) : 0) +
     (flag(s, 'mentor') && !pass ? 0.055 : 0) +
     (flag(s, 'benchBoss') && (pass || trick) ? 0.17 : 0) +
     (flag(s, 'noBounce') && !long ? 0.08 : 0) +
-    (s.team === '北境王冠' ? 0.04 : s.team === '临湾海盐' ? -0.035 : 0) -
+    (s.contract === 'bench' || s.team === '北境王冠'
+      ? 0.04
+      : s.contract === 'starter' || s.team === '临湾海盐'
+        ? -0.035
+        : 0) -
     0.025 * year(s) -
     (final ? 0.1 : 0)
   const activeSkill = pass
@@ -845,6 +927,17 @@ function play(
   return {
     finish: {
       play: style,
+      ...(nbaLife(s) ? { matchup: { team: s.team, opponent: opponent(s, final), final } } : {}),
+      ...(meeting
+        ? {
+            meeting: {
+              team: meeting.team,
+              name: meeting.name,
+              ally: meeting.ally,
+              style: meeting.style,
+            },
+          }
+        : {}),
       hit,
       score: scoreline,
       overtime,
@@ -932,7 +1025,12 @@ export function step(old: Life, act: Action): Life {
     if (act === 'left') add(s.flags, 'quit')
     else s.tickets += 2
   }
-  if (id === 'phone' && path) s.team = act === 'left' ? '北境王冠' : '临湾海盐'
+  if (id === 'phone' && path) {
+    if (nbaLife(s)) {
+      s.team = offers(s)[act === 'left' ? 0 : 1]
+      s.contract = act === 'left' ? 'bench' : 'starter'
+    } else s.team = act === 'left' ? '北境王冠' : '临湾海盐'
+  }
   if (id === 'deadline' && act === 'left') add(s.flags, 'defied')
   if (id === 'deadline' && act === 'right') add(s.flags, 'benchBoss')
   if (id === 'coachChange' && path) add(s.flags, act === 'left' ? 'motion' : 'mentor')
@@ -1001,24 +1099,27 @@ export function step(old: Life, act: Action): Life {
   }
   for (const award of s.achievements)
     if (!old.achievements.includes(award)) notes.unshift('成就 · ' + award)
-  const reply = s.story
-    ? forkCard(s)
-      ? voices3(s, act)
-      : reaction(old, s, act === 'signature' && style === 'dish' ? 'special' : act)
-    : undefined
+  const reply =
+    id === 'nbaStar'
+      ? undefined
+      : s.story
+        ? forkCard(s)
+          ? voices3(s, act)
+          : reaction(old, s, act === 'signature' && style === 'dish' ? 'special' : act)
+        : undefined
   s.log.push({
     ...(game ? { finish: game.finish } : {}),
     ...(reply ? { reaction: reply } : {}),
     turn: s.turn,
     title: s.card.title,
     choice: choice[0],
-    result,
+    result: game?.finish.meeting ? result + followup(game.finish) : result,
     changes: notes,
   })
   s.turn++
   s.seen.push(id)
   if (s.turn === length) {
-    s.ending = epilogue(s)
+    s.ending = routeEnding(s) || epilogue(s)
   } else s.card = deal(s)
   return s
 }
@@ -1073,11 +1174,20 @@ export function autoChoice(s: Life): Action {
       .sort((a, b) => score(s.card[b][1]) - score(s.card[a][1]))[0] ?? 'rest'
   )
 }
+export function familiar(s: Life) {
+  return (
+    !!s.start.previous?.includes(s.card.id) &&
+    !s.ending &&
+    !major(s) &&
+    cards.some((c) => c.id === s.card.id)
+  )
+}
 export function major(s: Life) {
   return (
     forkCard(s) ||
     (!!s.story && (scripted(s.card.id) || s.card.id === 'start')) ||
     s.card.id === 'game' ||
+    s.card.id === 'nbaStar' ||
     s.card.id === 'deadline' ||
     secret.some((c) => c.id === s.card.id)
   )
