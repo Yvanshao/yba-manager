@@ -15,6 +15,7 @@ export default defineConfig(({ command }) => ({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (/\/src\/rebirth\/(Art|Print)\.tsx$/.test(id)) return 'illustrations'
           if (/\/src\/rebirth\/(cards|director)\.ts$/.test(id)) return 'stories'
           if (id.includes('/src/packs/')) return 'rosters'
         },

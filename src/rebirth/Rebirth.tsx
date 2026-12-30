@@ -1,3 +1,4 @@
+import { Scene, Highlight, Gallery } from './Gallery.tsx'
 import { cue, playCue } from './cues.ts'
 import {
   type Relic,
@@ -163,7 +164,7 @@ function Landing({
       <div className="rbCover" data-era={visual}>
         <div className="rbPrint">
           <span>YBA　/　命运特刊</span>
-          <span>VOL. 03　✦　RE:BIRTH</span>
+          <span>VOL. 04　✦　RE:BIRTH</span>
         </div>
         <div className="rbCoverTitle">
           无限重生<span>∞</span>
@@ -308,7 +309,7 @@ function Reality({ s, show }: { s: Life; show: Show }) {
       </button>
       <button className="rbLink" onClick={() => show('journal')}>
         <History size={16} />
-        人生记录 · {s.achievements.length} 成就
+        记录与相册 · {s.achievements.length} 成就
       </button>
     </div>
   )
@@ -415,6 +416,7 @@ function Network({ s }: { s: Life }) {
 function Journal({ s }: { s: Life }) {
   return (
     <>
+      <Gallery s={s} />
       {s.story &&
         threads(s).map((t) => (
           <div className="rbThread" key={t}>
@@ -448,7 +450,7 @@ function Conclusion({ s }: { s: Life }) {
           {Number(eras[s.era][1])} — {Number(eras[s.era][1]) + 4}
         </span>
       </div>
-      <Art scene={s.flags.includes('duo') ? 'mascot' : 'hero'} era={s.era} />
+      <Highlight s={s} />
       <h1>{s.ending}</h1>
       <b>
         {s.start.name}　/　{origins[s.origin]} → {status(s)}　/　{s.wins} 胜 {s.titles} 冠
@@ -494,6 +496,7 @@ function After({ s, close }: { s: Life; close: () => void }) {
         </div>
       )}
       {cue(s) === 'fusion' && <div className="rbBanner">✦ 技能融合</div>}
+      <Highlight s={s} />
       <div className="rbPrint">
         第 {line.turn + 1} 幕　/　{line.title}
       </div>
@@ -528,6 +531,16 @@ function After({ s, close }: { s: Life; close: () => void }) {
 }
 function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show }) {
   const [delta, drag] = useState(0)
+  const [diagram, flip] = useState(false)
+  const [preview, aim] = useState<'left' | 'right' | 'special'>()
+  const inspect = (k: 'left' | 'right' | 'special') => ({
+    onPointerEnter: (e: React.PointerEvent) => {
+      if (e.pointerType === 'mouse') aim(k)
+    },
+    onPointerLeave: () => aim(undefined),
+    onFocus: () => aim(k),
+    onBlur: () => aim(undefined),
+  })
   const start = useRef<number | null>(null)
   const extra = special(s)
   const left = s.card.left[0],
@@ -575,8 +588,14 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
           if (Math.abs(d) > 60) act(d > 0 ? 'right' : 'left')
         }}
       >
-        <Art scene={s.card.face} era={s.era} />
-        {Math.abs(delta) > 24 && <div className="rbGesture">{delta < 0 ? left : right}</div>}
+        <Scene
+          s={s}
+          diagram={diagram}
+          direction={Math.abs(delta) > 24 ? (delta < 0 ? 'left' : 'right') : preview}
+        />
+        {s.card.id !== 'game' && Math.abs(delta) > 24 && (
+          <div className="rbGesture">{delta < 0 ? left : right}</div>
+        )}
         <div className="rbText">
           <div>
             {s.card.id === 'game'
@@ -586,6 +605,16 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
                 : '第 ' + (year(s) + 1) + ' 季'}
             　/　{s.story ? transition(s) : ['新秀', '磨合', '突破', '巅峰', '终章'][year(s)]}
           </div>
+          {s.card.id === 'game' && (
+            <button
+              className="rbRead"
+              aria-pressed={diagram}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => flip(!diagram)}
+            >
+              {diagram ? '看现场' : '看站位'}
+            </button>
+          )}
           <h2>{s.card.title}</h2>
           {s.card.id === 'archive' && (
             <aside className="rbFact">
@@ -598,7 +627,7 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
       </article>
       <div className="rbChoices">
         {(['left', 'right'] as const).map((key) => (
-          <button key={key} onClick={() => act(key)} disabled={!!blocked(s, key)}>
+          <button key={key} {...inspect(key)} onClick={() => act(key)} disabled={!!blocked(s, key)}>
             {key === 'left' && <ArrowLeft />}
             <span>
               {s.card[key][0]}
@@ -621,7 +650,11 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
       })}
       <div className="rbTools">
         {extra && (
-          <button disabled={!!blocked(s, 'special')} onClick={() => act('special')}>
+          <button
+            {...inspect('special')}
+            disabled={!!blocked(s, 'special')}
+            onClick={() => act('special')}
+          >
             <Zap size={16} />
             {extra.choice[0]}
             {extra.cost ? ' · ✦' + extra.cost : ''}
@@ -879,7 +912,7 @@ export function Rebirth() {
             再活一世 <ArrowRight />
           </button>
           <div className="rbSplit">
-            <button onClick={() => show('journal')}>查看一生</button>
+            <button onClick={() => show('journal')}>查看一生与相册</button>
             <button onClick={() => show('network')}>最后的关系</button>
           </div>
         </div>
@@ -894,7 +927,7 @@ export function Rebirth() {
                 <Activity size={15} />
                 状态
               </button>
-              <button onClick={() => show('journal')}>记录</button>
+              <button onClick={() => show('journal')}>记录 / 相册</button>
               <button onClick={() => show('network')}>
                 <Users size={15} />
                 关系
@@ -910,6 +943,7 @@ export function Rebirth() {
               </button>
             )}
             <Hand
+              key={s.turn}
               s={s}
               act={(a) => {
                 setAuto(0)
@@ -953,7 +987,7 @@ export function Rebirth() {
                 标明 NBA
                 史实的短句取自历史赛季，其他剧情、人物与赛果均为架空创作。关键选择后先看结果，点击继续或按
                 Esc
-                翻篇。人物关系保留回声，人生记录里可查尚未完结的线索。需要当面答复的剧情只能选择卡上行动。
+                翻篇。在人生记录里翻看生涯相册，点选赛季可以跳到那一年的第一张画面。人物关系保留回声，人生记录里可查尚未完结的线索。需要当面答复的剧情只能选择卡上行动。
               </p>
               <p>
                 每世 5 季，每季 12

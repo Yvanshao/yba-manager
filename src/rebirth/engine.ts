@@ -87,7 +87,16 @@ export type Action =
   | 'legacy'
   | 'signature'
 type Option = { choice: Choice; cost?: number; style?: 'drive' | 'long' | 'dish' | 'trick' }
+export type Finish = {
+  play: NonNullable<Option['style']>
+  hit: boolean
+  score: [number, number]
+  overtime: boolean
+  champion: boolean
+  target?: string
+}
 type Note = {
+  finish?: Finish
   reaction?: string
   turn: number
   title: string
@@ -708,7 +717,7 @@ function play(
   action: Action,
   style: NonNullable<Option['style']>,
   notes: string[],
-): Choice {
+): { choice: Choice; finish: Finish } {
   const { defense, score, down, shot, open, teammate, final, big } = gameContext(s)
   const pass = style === 'dish',
     long = style === 'long' || pass,
@@ -801,6 +810,10 @@ function play(
     s.focus += 2
     if (flag(s, 'owner')) notes.push('球馆分红 +10 万')
   }
+  const scoreline: [number, number] = [
+    a + (overtime && won ? 2 : 0),
+    b + (overtime && !won ? 2 : 0),
+  ]
   const event =
     (pressure && pass
       ? '包夹漏人，'
@@ -826,24 +839,32 @@ function play(
     (overtime ? '打进加时，' : '') +
     (won ? '赢下比赛' : '遗憾落败') +
     ' ' +
-    (a + (overtime && won ? 2 : 0)) +
-    '比' +
-    (b + (overtime && !won ? 2 : 0)) +
+    scoreline.join('比') +
     '。' +
     (big ? '赛季结束，休整恢复。' : '')
-  return [
-    '',
-    {
-      health: (big ? 17 : 0) - (s.era === 1 && !long ? 10 : 5),
-      fame: title ? 8 : won ? 3 : -1,
-      cash: (title ? 9 : won ? 3 : 1) + (big && flag(s, 'owner') ? 10 : 0),
-      mind: won ? 4 : -5,
-      role: won ? 4 : -4,
-      teamplay: pass ? 1 : 0,
-      coach: won ? 4 : -1,
+  return {
+    finish: {
+      play: style,
+      hit,
+      score: scoreline,
+      overtime,
+      champion: title,
+      ...(pass ? { target: teammate } : {}),
     },
-    event,
-  ]
+    choice: [
+      '',
+      {
+        health: (big ? 17 : 0) - (s.era === 1 && !long ? 10 : 5),
+        fame: title ? 8 : won ? 3 : -1,
+        cash: (title ? 9 : won ? 3 : 1) + (big && flag(s, 'owner') ? 10 : 0),
+        mind: won ? 4 : -5,
+        role: won ? 4 : -4,
+        teamplay: pass ? 1 : 0,
+        coach: won ? 4 : -1,
+      },
+      event,
+    ],
+  }
 }
 
 export function step(old: Life, act: Action): Life {
@@ -885,7 +906,8 @@ export function step(old: Life, act: Action): Life {
   }
   const { choice, style, cost } = choices(s, act)!
   const id = s.card.id
-  const [, effect, result] = style ? play(s, act, style, notes) : choice
+  const game = style ? play(s, act, style, notes) : undefined
+  const [, effect, result] = game?.choice ?? choice
   if (cost) {
     s.focus -= cost
     notes.push('命运点 −' + cost)
@@ -985,6 +1007,7 @@ export function step(old: Life, act: Action): Life {
       : reaction(old, s, act === 'signature' && style === 'dish' ? 'special' : act)
     : undefined
   s.log.push({
+    ...(game ? { finish: game.finish } : {}),
     ...(reply ? { reaction: reply } : {}),
     turn: s.turn,
     title: s.card.title,
