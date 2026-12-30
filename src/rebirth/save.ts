@@ -1,7 +1,8 @@
+import { keepsakes, type Relic } from './forks.ts'
 import { birth, step, type Action, type Life, type Start } from './engine.ts'
 export const bookKey = 'yba:rebirth:book:1'
 export type RecordLife = { start: Start; moves: Action[] }
-export type Book = { version: 1; current?: RecordLife; past: RecordLife[] }
+export type Book = { nextRelic?: Relic; version: 1; current?: RecordLife; past: RecordLife[] }
 export function record(s: Life): RecordLife {
   return { start: s.start, moves: s.moves }
 }
@@ -10,7 +11,9 @@ export function restore({ start, moves }: RecordLife) {
   const valid = (v: number, max: number) => Number.isInteger(v) && v >= -1 && v < max
   if (
     !start ||
-    (start.story !== undefined && start.story !== 2) ||
+    (start.story !== undefined && start.story !== 2 && start.story !== 3) ||
+    (start.relic !== undefined &&
+      (start.story !== 3 || !['ticket', 'ring', 'shoes'].includes(start.relic))) ||
     typeof start.name !== 'string' ||
     !start.name.trim() ||
     start.name.length > 16 ||
@@ -38,10 +41,22 @@ export function parseBook(text: string): Book {
     if (!s.ending) throw Error('未完结的档案')
     return record(s)
   })
-  return { version: 1, current: data.current ? record(restore(data.current)) : undefined, past }
+  const nextRelic =
+    !data.current &&
+    past.length &&
+    data.nextRelic &&
+    keepsakes(restore(past[0])).includes(data.nextRelic)
+      ? data.nextRelic
+      : undefined
+  return {
+    version: 1,
+    ...(nextRelic ? { nextRelic } : {}),
+    current: data.current ? record(restore(data.current)) : undefined,
+    past,
+  }
 }
 export function remember(book: Book, s: Life): Book {
   return s.ending
     ? { version: 1, past: [record(s), ...book.past].slice(0, 20) }
-    : { ...book, current: record(s) }
+    : { version: 1, past: book.past, current: record(s) }
 }

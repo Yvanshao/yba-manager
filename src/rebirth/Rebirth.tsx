@@ -1,5 +1,19 @@
+import { cue, playCue } from './cues.ts'
+import {
+  type Relic,
+  identity,
+  keepsakes,
+  relics,
+  facts,
+  extra as unlock,
+  forkCard,
+  debt,
+} from './forks.ts'
 import { useState, useEffect, useRef } from 'react'
 import {
+  Volume2,
+  VolumeX,
+  Trophy,
   ArrowLeft,
   ArrowRight,
   BookOpen,
@@ -91,12 +105,46 @@ function Setting({
     </label>
   )
 }
+function Legacy({
+  options,
+  value,
+  choose,
+}: {
+  options: Relic[]
+  value?: Relic
+  choose: (k?: Relic) => void
+}) {
+  if (!options.length) return null
+  return (
+    <div className="rbHeir">
+      <label>
+        只带一件去下一世
+        <select
+          value={value ?? ''}
+          onChange={(e) => choose((e.target.value as Relic) || undefined)}
+        >
+          <option value="">空手出发</option>
+          {options.map((k) => (
+            <option key={k} value={k}>
+              {relics[k]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <small>只会改变一次相遇，不继承属性。</small>
+    </div>
+  )
+}
 function Landing({
+  relic,
+  choose,
   play,
   resume,
   book,
   show,
 }: {
+  relic?: Relic
+  choose: (k?: Relic) => void
   play: (s: Start) => void
   resume: () => void
   book: Book | null
@@ -106,6 +154,7 @@ function Landing({
     [origin, setOrigin] = useState(-1),
     [system, setSystem] = useState(-1),
     [name, setName] = useState('')
+  const latest = book?.past[0]
   const active = book?.current ? restore(book.current) : null
   const [custom, toggle] = useState(false)
   const visual = active?.era ?? (!custom || era < 0 ? 2 : era)
@@ -114,7 +163,7 @@ function Landing({
       <div className="rbCover" data-era={visual}>
         <div className="rbPrint">
           <span>YBA　/　命运特刊</span>
-          <span>VOL. 02　✦　RE:BIRTH</span>
+          <span>VOL. 03　✦　RE:BIRTH</span>
         </div>
         <div className="rbCoverTitle">
           无限重生<span>∞</span>
@@ -140,7 +189,9 @@ function Landing({
                 第 {active.turn + 1} 幕　{active.card.title}
               </b>
               <p>{active.card.text}</p>
-              {!active.story && <small>原版人生按旧规则续玩。下一世将启用新剧情。</small>}
+              {active.start.story !== 3 && (
+                <small>原版人生按旧规则续玩。下一世将启用新剧情。</small>
+              )}
             </div>
             <button className="rbMain" onClick={resume}>
               继续这一世 <ArrowRight />
@@ -186,6 +237,9 @@ function Landing({
                 </>
               )}
             </div>
+            {latest && (
+              <Legacy value={relic} choose={choose} options={keepsakes(restore(latest))} />
+            )}
             <button
               disabled={!book}
               className="rbMain"
@@ -228,6 +282,7 @@ function Reality({ s, show }: { s: Life; show: Show }) {
       </div>
       <p>
         {s.team}　/　{status(s)}
+        {identity(s) && <span className="rbCareer">{identity(s)}</span>}
       </p>
       {(['skill', 'health', 'mind', 'fame', 'role'] as const).map((k) => (
         <div className="rbValue" key={k}>
@@ -413,6 +468,16 @@ function Conclusion({ s }: { s: Life }) {
         {s.story?.bond === 'opponent' && world(s).mate + '在对面的球员通道朝你敲了两下。'}
         {s.flags.includes('mop') ? '你退场时，清洁工还用拖把比划着那半拍。' : ''}
         {s.flags.includes('lecture') ? '那堂空圈公开课，后来成了全队的必修课。' : ''}
+        {s.start.story === 3 && (
+          <>
+            {s.flags.includes('changed')
+              ? '第一季，你用练过的出手改写了街区的篮球故事。'
+              : '第一季的尝试留在了对手的防守教材里。'}
+            {s.flags.includes('back') ? '你曾离开职业赛场一场，又带着第六把椅子的秘密归队。' : ''}
+            {debt(s) ? '你把突破留给了系统。' : ''}
+            {s.flags.includes('spent') ? '前世的掩护，替你挡下了这一世的追兵。' : ''}
+          </>
+        )}
         最后一年，你在{s.team}打完了最后一球。{s.log.at(-1)?.result}
       </p>
       <p>{s.skills.map((i) => talents[i][0]).join(' · ')}</p>
@@ -422,7 +487,13 @@ function Conclusion({ s }: { s: Life }) {
 function After({ s, close }: { s: Life; close: () => void }) {
   const line = s.log.at(-1)!
   return (
-    <div className="rbAfter" aria-live="polite">
+    <div className="rbAfter" data-cue={cue(s)} aria-live="polite">
+      {cue(s) === 'crown' && (
+        <div className="rbBanner">
+          <Trophy /> 第 {s.titles} 冠 · 冠军之夜
+        </div>
+      )}
+      {cue(s) === 'fusion' && <div className="rbBanner">✦ 技能融合</div>}
       <div className="rbPrint">
         第 {line.turn + 1} 幕　/　{line.title}
       </div>
@@ -480,7 +551,7 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
         className={
           'rbCard' +
           (major(s) ? ' rbImportant' : '') +
-          (s.card.id === 'interrupt' ? ' rbFlash' : '')
+          (['interrupt', 'pact'].includes(s.card.id) ? ' rbFlash' : '')
         }
         style={{ transform: 'translateX(' + delta + 'px) rotate(' + delta / 18 + 'deg)' }}
         onPointerDown={(e) => {
@@ -516,6 +587,12 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
             　/　{s.story ? transition(s) : ['新秀', '磨合', '突破', '巅峰', '终章'][year(s)]}
           </div>
           <h2>{s.card.title}</h2>
+          {s.card.id === 'archive' && (
+            <aside className="rbFact">
+              {s.era === 3 ? '未来规则' : 'NBA 史实'} · {facts[s.era]}
+              <strong>平行人生 ↓</strong>
+            </aside>
+          )}
           <p>{s.card.text}</p>
         </div>
       </article>
@@ -531,6 +608,17 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
           </button>
         ))}
       </div>
+      {(['signature', 'legacy'] as const).map((k) => {
+        const move = unlock(s, k)
+        if (!move) return null
+        const reason = blocked(s, k)
+        return (
+          <button key={k} className="rbSecret" disabled={!!reason} onClick={() => act(k)}>
+            ✦ {move.choice[0]}
+            {move.cost ? ' · 命运 −1' : ''} {reason}
+          </button>
+        )
+      })}
       <div className="rbTools">
         {extra && (
           <button disabled={!!blocked(s, 'special')} onClick={() => act('special')}>
@@ -539,7 +627,7 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
             {extra.cost ? ' · ✦' + extra.cost : ''}
           </button>
         )}
-        {s.story && scripted(s.card.id) ? (
+        {forkCard(s) || (s.story && scripted(s.card.id)) ? (
           <button onClick={() => show('journal')}>
             回顾前情 <History size={16} />
           </button>
@@ -610,6 +698,18 @@ export function Rebirth() {
     [msg, notify] = useState(''),
     [error, warn] = useState(false),
     [auto, setAuto] = useState(0)
+  const relic = book?.nextRelic
+  function choose(value?: Relic) {
+    if (book && !book.current) persist({ ...book, nextRelic: value })
+  }
+  const audio = useRef<AudioContext | null>(null)
+  const [sound, enable] = useState(false)
+  useEffect(
+    () => () => {
+      void audio.current?.close()
+    },
+    [],
+  )
   function persist(next: Book) {
     setBook(next)
     try {
@@ -632,10 +732,13 @@ export function Rebirth() {
     }
     const next = step(s, a)
     save(next)
+    const fx = cue(next)
+    if (sound && audio.current && fx) playCue(audio.current, fx)
     notify('')
     const pause =
       !automated &&
-      (major(s) ||
+      ((major(s) && !['chair', 'stamp'].includes(s.card.id)) ||
+        cue(next) === 'fusion' ||
         s.card.id === 'start' ||
         next.achievements.length > s.achievements.length ||
         (s.v.role < 78 && next.v.role >= 78))
@@ -648,6 +751,7 @@ export function Rebirth() {
         (next.card.id === 'contract' ||
           next.card.id === 'revolt' ||
           next.card.id === 'deadline' ||
+          forkCard(next) ||
           (!!next.story && scripted(next.card.id)) ||
           next.turn % 12 === 11))
     )
@@ -705,7 +809,7 @@ export function Rebirth() {
     view(null)
   }
   const start = (settings: Start) => {
-    save(birth({ ...settings, story: 2 }))
+    save(birth({ ...settings, story: 3, ...(relic ? { relic } : {}) }))
     show('bind')
     window.scrollTo(0, 0)
   }
@@ -718,6 +822,22 @@ export function Rebirth() {
           <span>无限重生</span>
         </button>
         <div>
+          {s && !s.ending && typeof AudioContext !== 'undefined' && (
+            <button
+              aria-label="音效"
+              aria-pressed={sound}
+              onClick={() => {
+                if (!audio.current) audio.current = new AudioContext()
+                if (!sound) {
+                  void audio.current.resume()
+                  playCue(audio.current, 'flash')
+                }
+                enable(!sound)
+              }}
+            >
+              {sound ? <Volume2 size={16} /> : <VolumeX size={16} />}
+            </button>
+          )}
           {s && !s.ending && (
             <button onClick={home}>
               <History size={16} />
@@ -743,10 +863,18 @@ export function Rebirth() {
         </button>
       )}
       {!s ? (
-        <Landing play={start} resume={() => set(restore(book!.current!))} show={show} book={book} />
+        <Landing
+          relic={relic}
+          choose={choose}
+          play={start}
+          resume={() => set(restore(book!.current!))}
+          show={show}
+          book={book}
+        />
       ) : s.ending ? (
         <div className="rbCurtain">
           <Conclusion s={s} />
+          <Legacy value={relic} choose={choose} options={keepsakes(s)} />
           <button className="rbMain" onClick={home}>
             再活一世 <ArrowRight />
           </button>
@@ -822,12 +950,14 @@ export function Rebirth() {
           {panel === 'guide' && (
             <>
               <p>
-                年代、球队、人物及赛果均为架空创作。关键选择后先看结果，点击继续或按 Esc
+                标明 NBA
+                史实的短句取自历史赛季，其他剧情、人物与赛果均为架空创作。关键选择后先看结果，点击继续或按
+                Esc
                 翻篇。人物关系保留回声，人生记录里可查尚未完结的线索。需要当面答复的剧情只能选择卡上行动。
               </p>
               <p>
                 每世 5 季，每季 12
-                幕。左滑、右滑、方向键或点选行动。每四幕有一场关键球，前两场至少赢一场才能打当季冠军战。第五季结束后生成个人档案。
+                幕。左滑、右滑、方向键或点选行动。通常每四幕有一场关键球，暂别职业赛会错过一场，前两场至少赢一场才能打当季冠军战。第五季结束后生成个人档案。
               </p>
               <p>
                 每个系统有自己的任务。积累技能券抽取不重复的能力，用命运点干预剧情。自由行动使用本地规则，提出行动前可查看支持范围。
@@ -882,6 +1012,7 @@ export function Rebirth() {
           {s && panel === 'input' && <FreeAction s={s} act={act} />}
           {s && panel === 'skill' && (
             <div className="rbReveal">
+              {cue(s) === 'fusion' && <div className="rbBanner">✦ 技能融合</div>}
               <Art scene="system" era={s.era} />
               <h2>{s.log.at(-1)?.result}</h2>
               <p className="rbQuote">{s.log.at(-1)?.reaction}</p>
@@ -906,7 +1037,9 @@ export function Rebirth() {
               <p>
                 {eras[s.era][1]} 年　{eras[s.era][2]}
                 <br />
-                <small>平行世界 · 原创人物与球队</small>
+                <small>
+                  平行世界 · 原创人物与球队{s.start.relic ? ' · 携带' + relics[s.start.relic] : ''}
+                </small>
                 <br />
                 初始能力　{talents[s.skills[0]][0]} · {talents[s.skills[0]][1]}
               </p>

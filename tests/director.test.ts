@@ -35,7 +35,7 @@ test('Alpha 1 move log still resolves to the pre-iteration result, alongside a n
   assert.deepEqual(parseBook(JSON.stringify(mixed)), mixed)
   assert.throws(() =>
     parseBook(
-      JSON.stringify({ ...mixed, current: { start: { ...start().start, story: 3 }, moves: [] } }),
+      JSON.stringify({ ...mixed, current: { start: { ...start().start, story: 4 }, moves: [] } }),
     ),
   )
 })

@@ -29,6 +29,15 @@ export function threads(s: Life, from?: number) {
     s.story?.pending
       .filter((t) => from === undefined || t.from === from)
       .map((t) => '第 ' + (t.from + 1) + ' 幕 · ' + prompts[t.id]) ?? []
+  if (s.start.story === 3 && from === undefined && !s.ending) {
+    if (s.start.relic && !s.seen.includes('heir')) list.push('前世遗物 · 等待认领')
+    if (s.flags.includes('leave') && !s.flags.includes('back'))
+      list.push('暂别职业赛 · 门票战后回队')
+    if (s.flags.includes('back') && !s.seen.includes('graduates'))
+      list.push('第六把椅子 · 街坊们还在训练')
+    if (s.flags.includes('soldDrive') && !s.seen.includes('invoice'))
+      list.push('系统交易 · 下一战后结算')
+  }
   if (s.story?.suspended) list.unshift('中断中 · ' + s.story.suspended.title)
   if (
     (from === undefined || from === 0) &&
@@ -82,7 +91,15 @@ const worlds = [
     play: '踩着四分弧做反向掩护',
   },
 ]
-export const world = (s: Life) => worlds[s.era]
+const future = {
+  ...worlds[3],
+  mate: '小澪',
+  club: '月城飞鹰',
+  hook: '这年的远投，最远能拿四分。',
+  market: '月城愿意给他整季合同',
+  play: '从远处切进篮下',
+}
+export const world = (s: Life) => (s.start.story === 3 && s.era === 3 ? future : worlds[s.era])
 export const scripted = (id: string) =>
   Object.hasOwn(prompts, id) || id === 'interrupt' || id === 'coachChange'
 const has = (s: Life, k: string) => s.flags.includes(k)

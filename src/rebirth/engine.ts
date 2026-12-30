@@ -1,4 +1,16 @@
 import {
+  type Relic,
+  scene3,
+  extra,
+  forkCard,
+  branch,
+  debt,
+  matchBonus,
+  forkLead,
+  careerEnd,
+  voices3,
+} from './forks.ts'
+import {
   type Story,
   debut,
   nextScene,
@@ -53,7 +65,8 @@ const counters = ['training', 'party', 'study', 'teamplay', 'rebellion'] as cons
 type NPC = (typeof people)[number]
 type Values = Required<Effect>
 export type Start = {
-  story?: 2
+  story?: 2 | 3
+  relic?: Relic
   seed: number
   name: string
   era: number
@@ -71,6 +84,8 @@ export type Action =
   | 'buy'
   | 'rest'
   | 'retire'
+  | 'legacy'
+  | 'signature'
 type Option = { choice: Choice; cost?: number; style?: 'drive' | 'long' | 'dish' | 'trick' }
 type Note = {
   reaction?: string
@@ -176,7 +191,7 @@ export function birth(start: Start): Life {
       ][origin] + '路野把球扔给你，让你当场证明自己。身后的猫头吉祥物却喊出了你上一世的名字。',
   }
   return {
-    ...(start.story === 2 ? { story: debut() } : {}),
+    ...(start.story ? { story: debut() } : {}),
     start,
     turn: 0,
     era,
@@ -405,8 +420,20 @@ function match(s: Life): Card {
   return {
     id: 'game',
     face: 'game',
-    title: final ? '冠军之夜' : big ? '保级生死战' : s.turn % 12 === 7 ? '季后赛门票' : '揭幕战',
+    title:
+      s.start.story === 3 && s.turn === 35 && flag(s, 'back')
+        ? final
+          ? '复出争冠战'
+          : '复出保级战'
+        : final
+          ? '冠军之夜'
+          : big
+            ? '保级生死战'
+            : s.turn % 12 === 7
+              ? '季后赛门票'
+              : '揭幕战',
     text:
+      (s.start.story === 3 ? forkLead(s) : '') +
       (s.story ? gameLead(s) : '') +
       score +
       ' 比 ' +
@@ -436,6 +463,10 @@ function match(s: Life): Card {
   }
 }
 function deal(s: Life): Card {
+  if (s.start.story === 3) {
+    const fork = scene3(s, flip(s, 872))
+    if (fork) return fork
+  }
   if (s.turn % 4 === 3) return match(s)
   const { v, seen } = s
   if (s.turn === 56 && flag(s, 'ticket'))
@@ -470,7 +501,7 @@ function deal(s: Life): Card {
     rivalry: v.rival >= 57,
     revolt: v.rebellion >= 3,
     hurt: v.health < 29,
-    phone: s.turn > 10 && v.agent >= 42,
+    phone: !(flag(s, 'leave') && !flag(s, 'back')) && s.turn > 10 && v.agent >= 42,
     glitch: s.turn > 7 && flip(s, 303) < (s.story ? 0.009 : 0.045),
     coachChange:
       !s.story?.pending.some((t) => t.id === 'lesson' || t.id === 'board') &&
@@ -482,6 +513,7 @@ function deal(s: Life): Card {
     return pick(unlocked, flip(s, 2))
   const eligible = cards.filter(
     (c) =>
+      (s.start.story !== 3 || c.id !== 'gravity') &&
       (!s.story || c.id !== 'bath' || s.story.lastWin) &&
       (!c.eras || c.eras.includes(s.era)) &&
       !seen.slice(-12).includes(c.id),
@@ -523,7 +555,7 @@ export function special(s: Life): Option | undefined {
       style: 'dish',
     }
   }
-  if (s.story && scripted(card.id)) return
+  if (forkCard(s) || (s.story && scripted(card.id))) return
   if (card.id === 'start')
     return option(
       '倒转十分钟，抢先入场',
@@ -635,7 +667,12 @@ function initiative(s: Life, act: Action): Option | undefined {
     )
 }
 export function choices(s: Life, act: Action): Option | undefined {
+  if (act === 'legacy' || act === 'signature') return extra(s, act)
   if (act === 'special') return special(s)
+  if (forkCard(s)) {
+    if (act !== 'left' && act !== 'right') return
+    return { choice: s.card[act], cost: s.card.id === 'invoice' && act === 'left' ? 2 : 0 }
+  }
   if (act === 'left' || act === 'right')
     return {
       choice: s.card[act],
@@ -646,6 +683,7 @@ export function choices(s: Life, act: Action): Option | undefined {
 export function blocked(s: Life, act: Action) {
   if (s.ending) return '这一世已经结束'
   if (act === 'draw') return s.tickets < 1 ? '没有技能券' : ''
+  if (debt(s) && s.card.id === 'game' && (act === 'left' || act === 'tactic')) return '突破已抵押'
   const o = choices(s, act)
   if (!o)
     return s.card.id === 'game'
@@ -665,7 +703,12 @@ function learn(s: Life, id: number, notes: string[]) {
   if (s.skills.includes(0) && s.skills.includes(2) && !s.skills.includes(8)) learn(s, 8, notes)
   if (s.skills.includes(3) && s.skills.includes(5) && !s.skills.includes(9)) learn(s, 9, notes)
 }
-function play(s: Life, style: NonNullable<Option['style']>, notes: string[]): Choice {
+function play(
+  s: Life,
+  action: Action,
+  style: NonNullable<Option['style']>,
+  notes: string[],
+): Choice {
   const { defense, score, down, shot, open, teammate, final, big } = gameContext(s)
   const pass = style === 'dish',
     long = style === 'long' || pass,
@@ -706,6 +749,7 @@ function play(s: Life, style: NonNullable<Option['style']>, notes: string[]): Ch
     (has(7) ? Math.max(0, 0.12 - s.flags.length * 0.012) : 0) +
     (trick ? (s.v.coach >= 45 ? 0.13 : -0.14) : 0)
   const adjustment =
+    (s.start.story === 3 ? matchBonus(s, action, style, notes) : 0) +
     (s.story ? advantage(s, style, defense, notes) : 0) +
     (flag(s, 'mentor') && !pass ? 0.055 : 0) +
     (flag(s, 'benchBoss') && (pass || trick) ? 0.17 : 0) +
@@ -841,7 +885,7 @@ export function step(old: Life, act: Action): Life {
   }
   const { choice, style, cost } = choices(s, act)!
   const id = s.card.id
-  const [, effect, result] = style ? play(s, style, notes) : choice
+  const [, effect, result] = style ? play(s, act, style, notes) : choice
   if (cost) {
     s.focus -= cost
     notes.push('命运点 −' + cost)
@@ -894,9 +938,14 @@ export function step(old: Life, act: Action): Life {
   if (id === 'phone' && path) v.role = act === 'left' ? 23 : 66
   if (id === 'game' && s.turn % 12 === 11) {
     notes.push('休赛期 · 命运点 +2')
-    v.fame = Math.max(0, v.fame - 5)
-    v.mind = Math.round(55 + (v.mind - 55) * 0.7)
-    v.role = Math.round(v.role * 0.9)
+    if (s.start.story === 3 && s.titles > old.titles) {
+      notes.push('夺冠巡游 · 保留声望、心态与轮换地位')
+    } else {
+      v.fame = Math.max(0, v.fame - 5)
+      v.mind = Math.round(55 + (v.mind - 55) * 0.7)
+      v.role = Math.round(v.role * 0.9)
+      if (s.start.story === 3) notes.push('休赛期 · 热度回落，心态向 55 恢复，轮换重新竞争')
+    }
   }
   if (!flag(s, 'quit')) {
     const metric = (x: Life) =>
@@ -916,7 +965,13 @@ export function step(old: Life, act: Action): Life {
   if (s.titles > old.titles) add(s.achievements, flag(s, 'quit') ? '不靠系统也夺冠' : '第一枚戒指')
   if (flag(s, 'owner')) add(s.achievements, '给自己发工资')
   if (v.role >= 78 && old.v.role < 78) notes.push('升为球队核心')
-  if (s.story) direct(old, s, act, notes)
+  if (s.story) direct(old, s, act === 'signature' && style === 'dish' ? 'special' : act, notes)
+  if (s.start.story === 3) {
+    branch(s, old, act, notes)
+    if (id === 'game' && s.turn % 12 !== 11 && s.v.health < old.v.health)
+      notes.push('关键球消耗体力')
+    if (id === 'game' && old.wins === s.wins) notes.push('失利影响信心和教练评价')
+  }
   for (const key of Object.keys(labels) as (keyof typeof labels)[]) {
     const delta = v[key] - old.v[key]
     const label = key === 'coach' ? personLabel(s, key) : labels[key]
@@ -924,7 +979,11 @@ export function step(old: Life, act: Action): Life {
   }
   for (const award of s.achievements)
     if (!old.achievements.includes(award)) notes.unshift('成就 · ' + award)
-  const reply = s.story ? reaction(old, s, act) : undefined
+  const reply = s.story
+    ? forkCard(s)
+      ? voices3(s, act)
+      : reaction(old, s, act === 'signature' && style === 'dish' ? 'special' : act)
+    : undefined
   s.log.push({
     ...(reply ? { reaction: reply } : {}),
     turn: s.turn,
@@ -942,6 +1001,8 @@ export function step(old: Life, act: Action): Life {
 }
 
 function epilogue(s: Life) {
+  const specialEnding = s.start.story === 3 ? careerEnd(s) : ''
+  if (specialEnding) return specialEnding
   const { v, titles } = s
   if (s.story && s.achievements.includes('消失的四十七场') && s.titles)
     return '记得四十八种结局的人'
@@ -976,6 +1037,7 @@ export function autoChoice(s: Life): Action {
     counters.reduce((n, key) => n + (e[key] ?? 0) * (1 + v[key] * 0.5), 0)
   if (s.card.id === 'game') {
     const g = gameContext(s)
+    if (debt(s)) return 'right'
     return g.open && g.down > 1
       ? 'special'
       : g.down > 2 || g.defense === '收缩禁区'
@@ -990,6 +1052,7 @@ export function autoChoice(s: Life): Action {
 }
 export function major(s: Life) {
   return (
+    forkCard(s) ||
     (!!s.story && (scripted(s.card.id) || s.card.id === 'start')) ||
     s.card.id === 'game' ||
     s.card.id === 'deadline' ||
