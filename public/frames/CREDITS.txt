@@ -4,7 +4,8 @@ These photographs remain under the Unsplash License, separate from the MIT sourc
 https://unsplash.com/license
 Free photo pages checked 2026-12-30. Images are served locally as part of this game.
 The photographs set the mood. They do not depict the historical players or games in the text.
-Crops, captions and period treatments are applied in the game.
+Small, wide and inline preview versions are 16:9 encodings of the same photos.
+Captions and period treatments are applied in the game.
 
 arena1.jpg   https://unsplash.com/photos/basketball-game-in-a-packed-arena-at-night-KetcwXkoV5E
 court0.jpg   https://unsplash.com/photos/empty-indoor-basketball-court-with-wooden-floor-tJ6GF320Y64

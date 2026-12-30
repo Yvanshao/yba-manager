@@ -122,7 +122,7 @@ header > .wrap {
 .logo {
   width: 39px;
   height: 43px;
-  background: url('../YBA-Manager-Logo.png') center 28%/230% auto no-repeat;
+  background: url('./brandmark.png') center 28%/230% auto no-repeat;
   mix-blend-mode: lighten;
 }
 .brand strong {

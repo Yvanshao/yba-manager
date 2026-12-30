@@ -1,4 +1,4 @@
-# YBA：无限重生 · V0.4 Alpha 6
+# YBA：无限重生 · V0.4 Alpha 6.1
 
 **[在线试玩](https://yvanshao.github.io/yba-manager/)**　[第一轮正式迭代记录](docs/ITERATION-01.md)　[第二轮与史实来源](docs/ITERATION-02.md)
 

@@ -1,3 +1,4 @@
+import { useMatchPhoto } from './FieldPhoto.tsx'
 import { intervention, interventions, playbook } from './odds.ts'
 import { Bulletin, EraReport, LeagueBar, Meetings } from './EraReport.tsx'
 import { clubs, issues } from './seasons.ts'
@@ -173,7 +174,7 @@ function Landing({
       <div className="rbCover" data-era={visual}>
         <div className="rbPrint">
           <span>YBA　/　命运特刊</span>
-          <span>VOL. 06　✦　RE:BIRTH</span>
+          <span>VOL. 06.1　✦　RE:BIRTH</span>
         </div>
         <div className="rbCoverTitle">
           无限重生<span>∞</span>
@@ -599,6 +600,7 @@ function After({ s, close }: { s: Life; close: () => void }) {
   )
 }
 function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show }) {
+  useMatchPhoto(s)
   const [delta, drag] = useState(0)
   const [diagram, flip] = useState(false)
   const [preview, aim] = useState<'left' | 'right' | 'special'>()

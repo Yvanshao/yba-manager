@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import type { Life } from './engine.ts'
 import { seasonIndex } from './nba.ts'
 import './frames.css'
@@ -13,6 +14,63 @@ export const scenes = {
   street1: '街头球场 · 篮板',
   ball1: '训练室 · 球影',
 }
+type Photo = keyof typeof scenes
+const mobile = '(max-width: 540px)'
+const path = (kind: Photo, small: boolean) =>
+  './frames/' + (small ? 'small/' : 'wide/') + kind + '.webp'
+
+function matchPhoto(era: number, turn: number): Photo {
+  if (era === 0) return turn % 12 === 3 ? 'court1' : turn % 12 === 7 ? 'court2' : 'arena1'
+  return turn % 12 === 7 && turn < 36 ? 'court0' : 'arena1'
+}
+
+// Warm only the scheduled match, never guess which story a player will pick.
+export function useMatchPhoto(s: Life) {
+  useEffect(() => {
+    if (s.era === 3 || s.turn % 4 !== 2 || (s.turn === 30 && s.flags.includes('leave'))) return
+    const linkInfo = (
+      navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }
+    ).connection
+    if (linkInfo?.saveData || linkInfo?.effectiveType?.includes('2g')) return
+    const next = matchPhoto(s.era, s.turn + 1)
+    const link = document.createElement('link')
+    link.rel = 'preload'
+    link.as = 'image'
+    link.type = 'image/webp'
+    link.fetchPriority = 'low'
+    link.href = path(next, window.matchMedia(mobile).matches)
+    document.head.append(link)
+    return () => link.remove()
+  }, [s.era, s.turn, s.flags])
+}
+
+function PhotoFile({ kind }: { kind: Photo }) {
+  const [fallback, retry] = useState(false)
+  return (
+    <picture>
+      {!fallback && (
+        <>
+          <source type="image/webp" media={mobile} srcSet={path(kind, true)} />
+          <source type="image/webp" srcSet={path(kind, false)} />
+        </>
+      )}
+      <img
+        alt={scenes[kind] + '，氛围配图'}
+        src={'./frames/' + kind + '.jpg'}
+        width={800}
+        height={450}
+        draggable={false}
+        decoding="async"
+        fetchPriority="high"
+        onError={(e) => {
+          if (!fallback) retry(true)
+          else e.currentTarget.style.visibility = 'hidden'
+        }}
+      />
+    </picture>
+  )
+}
+
 export function frame(s: Life): keyof typeof scenes | 'signal' | undefined {
   const { id, face } = s.card
   if (
@@ -56,14 +114,7 @@ export function frame(s: Life): keyof typeof scenes | 'signal' | undefined {
   )
     return
   const alt = (s.turn + s.start.seed) % 2
-  if (id === 'game') {
-    if (s.era === 0) return s.turn % 12 === 3 ? 'court1' : s.turn % 12 === 7 ? 'court2' : 'arena1'
-    return s.turn % 12 === 11 || seasonIndex(s) > 2
-      ? 'arena1'
-      : s.turn % 12 === 7
-        ? 'court0'
-        : 'arena1'
-  }
+  if (id === 'game') return matchPhoto(s.era, s.turn)
   if (id === 'nbaStar' || id.endsWith('star'))
     return (['court1', 'court2', 'court0'] as const)[s.era]
   if (face === 'coach' || id.endsWith('rehab') || id.endsWith('bench'))
@@ -127,7 +178,7 @@ export function FieldPhoto({ s, kind }: { s: Life; kind: NonNullable<ReturnType<
     )
   return (
     <figure className="rbFrame" data-scene={kind} data-period={s.era}>
-      <img alt={scenes[kind] + '，氛围配图'} src={'./frames/' + kind + '.jpg'} draggable={false} />
+      <PhotoFile key={kind} kind={kind} />
       {s.card.id !== 'game' && (
         <figcaption>
           <strong>{y}</strong>　{scenes[kind]}　/　情境配图

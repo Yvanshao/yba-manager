@@ -6,6 +6,40 @@
   background: #101c28;
   overflow: hidden;
 }
+.rbFrame picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: center / cover no-repeat;
+}
+/* Each preview is inlined by Vite, so a slow first response never blocks the scene. */
+.rbFrame[data-scene='arena1'] picture {
+  background-image: url('./previews/arena1.webp');
+}
+.rbFrame[data-scene='ball1'] picture {
+  background-image: url('./previews/ball1.webp');
+}
+.rbFrame[data-scene='court0'] picture {
+  background-image: url('./previews/court0.webp');
+}
+.rbFrame[data-scene='court1'] picture {
+  background-image: url('./previews/court1.webp');
+}
+.rbFrame[data-scene='court2'] picture {
+  background-image: url('./previews/court2.webp');
+}
+.rbFrame[data-scene='locker1'] picture {
+  background-image: url('./previews/locker1.webp');
+}
+.rbFrame[data-scene='locker2'] picture {
+  background-image: url('./previews/locker2.webp');
+}
+.rbFrame[data-scene='street0'] picture {
+  background-image: url('./previews/street0.webp');
+}
+.rbFrame[data-scene='street1'] picture {
+  background-image: url('./previews/street1.webp');
+}
 .rbFrame img,
 .rbTimeSlip svg {
   display: block;
@@ -26,10 +60,10 @@
 .rbFrame[data-scene='arena1'] img {
   object-position: center 72%;
 }
-.rbFrame[data-period='0'] img {
+.rbFrame[data-period='0'] picture {
   filter: grayscale(1) sepia(0.3) contrast(1.06);
 }
-.rbFrame[data-period='1'] img {
+.rbFrame[data-period='1'] picture {
   filter: sepia(0.18) saturate(1.25) contrast(1.1);
 }
 .rbFrame:after,
