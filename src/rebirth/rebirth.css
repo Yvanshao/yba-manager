@@ -651,3 +651,61 @@
     height: 32px;
   }
 }
+.rbAfter {
+  border-top: 3px solid var(--mint);
+  padding-top: 16px;
+}
+.rbAfter h2 {
+  font-size: clamp(20px, 4vw, 28px);
+  margin-top: 8px;
+}
+.rbAfter p {
+  font-size: 17px;
+  line-height: 1.68;
+  color: var(--paper);
+}
+.rbAfter blockquote {
+  border-left: 4px solid var(--flare);
+  background: #172f37;
+  margin: 14px 0;
+  padding: 12px 14px;
+  line-height: 1.7;
+}
+.rbDelta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 14px 0;
+}
+.rbDelta span {
+  font-size: 13px;
+  padding: 4px 7px;
+  background: #193941;
+  color: var(--mint);
+}
+.rbDelta span[data-bad='true'] {
+  color: #ffab94;
+  background: #402a28;
+}
+.rb .rbQuote,
+.rbThread {
+  color: var(--mint);
+}
+.rbThread {
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 6px 0;
+}
+.rbAfter .rbMain {
+  margin-top: 14px;
+}
+.rbFlash .rbText {
+  background: var(--flare);
+}
+.rbFlash .rbText > div {
+  color: var(--coal);
+  font-weight: 1000;
+}
+.rbFlash .rbText h2 {
+  font-size: clamp(19px, 4vw, 26px);
+}

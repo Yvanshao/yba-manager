@@ -26,7 +26,7 @@ import {
   eras,
   systems,
   origins,
-  names,
+  personLabel,
   talents,
   status,
   labels,
@@ -41,6 +41,7 @@ import {
   type Action,
 } from './engine.ts'
 import { bookKey, parseBook, remember, restore, type Book } from './save.ts'
+import { scripted, threads, transition, world } from './director.ts'
 import './rebirth.css'
 
 function load(): Book | null {
@@ -52,6 +53,7 @@ function load(): Book | null {
   }
 }
 type Panel =
+  | 'after'
   | 'bind'
   | 'stats'
   | 'system'
@@ -112,7 +114,7 @@ function Landing({
       <div className="rbCover" data-era={visual}>
         <div className="rbPrint">
           <span>YBA　/　命运特刊</span>
-          <span>VOL. 01　✦　RE:BIRTH</span>
+          <span>VOL. 02　✦　RE:BIRTH</span>
         </div>
         <div className="rbCoverTitle">
           无限重生<span>∞</span>
@@ -138,6 +140,7 @@ function Landing({
                 第 {active.turn + 1} 幕　{active.card.title}
               </b>
               <p>{active.card.text}</p>
+              {!active.story && <small>原版人生按旧规则续玩。下一世将启用新剧情。</small>}
             </div>
             <button className="rbMain" onClick={resume}>
               继续这一世 <ArrowRight />
@@ -296,6 +299,45 @@ function System({ s, draw }: { s: Life; draw: () => void }) {
     </div>
   )
 }
+function Voices({ s }: { s: Life }) {
+  const cast = world(s)
+  const bond = s.story!.bond
+  const ties = {
+    stranger: '短约球员',
+    promise: '约好两声暗号',
+    sold: '目睹你卖掉跑法',
+    partner: '随队搭档',
+    opponent: '已转投' + cast.club,
+  }
+  return (
+    <>
+      <div className="rbNote">
+        <b>
+          {cast.mate} · {ties[bond]}
+        </b>
+        <p>{cast.bio}</p>
+      </div>
+      <div className="rbNote">
+        <b>
+          {cast.foe} · {cast.club}
+        </b>
+        <p>{cast.scout}</p>
+      </div>
+      <h3>他们记得</h3>
+      {[...s.log]
+        .reverse()
+        .filter((l) => l.reaction)
+        .map((l, i) => (
+          <div key={i} className="rbNote">
+            <small>
+              第 {l.turn + 1} 幕 · {l.choice}
+            </small>
+            <p>{l.reaction}</p>
+          </div>
+        ))}
+    </>
+  )
+}
 function Network({ s }: { s: Life }) {
   return (
     <>
@@ -304,19 +346,26 @@ function Network({ s }: { s: Life }) {
           <Art scene={k} era={s.era} />
           <div>
             <b>
-              {names[k]} · {['教练', '宿敌', '经纪人', '吉祥物'][i]}
+              {personLabel(s, k)} · {['教练', '宿敌', '经纪人', '吉祥物'][i]}
             </b>
             　<small>信任 {s.v[k]}</small>
             <p>{s.memory[k]}</p>
           </div>
         </div>
       ))}
+      {s.story && <Voices s={s} />}
     </>
   )
 }
 function Journal({ s }: { s: Life }) {
   return (
     <>
+      {s.story &&
+        threads(s).map((t) => (
+          <div className="rbThread" key={t}>
+            未完 · {t}
+          </div>
+        ))}
       {s.achievements.length > 0 && <p className="rbAward">{s.achievements.join('　/　')}</p>}
       {s.log.length === 0 ? (
         <p>第一幕的决定还在你手里。</p>
@@ -327,6 +376,7 @@ function Journal({ s }: { s: Life }) {
               {line.turn + 1}　{line.title} · {line.choice}
             </b>
             <p>{line.result}</p>
+            {line.reaction && <p className="rbQuote">{line.reaction}</p>}
             <small>{line.changes.join('　')}</small>
           </div>
         ))
@@ -356,9 +406,52 @@ function Conclusion({ s }: { s: Life }) {
         {s.flags.includes('quit') ? '你亲手批准了系统的辞职信。' : ''}
         {s.flags.includes('friends') ? '当年的宿敌成了最可靠的搭档。' : ''}
         {s.flags.includes('duo') ? '大橘的爪印和你的名字留在同一份合同上。' : ''}
+        {s.achievements.includes('消失的四十七场')
+          ? '那四十七份战报，只有你和' + world(s).foe + '读过。'
+          : ''}
+        {s.story?.bond === 'partner' && world(s).mate + '把那张末班车票带到了最后一季。'}
+        {s.story?.bond === 'opponent' && world(s).mate + '在对面的球员通道朝你敲了两下。'}
+        {s.flags.includes('mop') ? '你退场时，清洁工还用拖把比划着那半拍。' : ''}
+        {s.flags.includes('lecture') ? '那堂空圈公开课，后来成了全队的必修课。' : ''}
         最后一年，你在{s.team}打完了最后一球。{s.log.at(-1)?.result}
       </p>
       <p>{s.skills.map((i) => talents[i][0]).join(' · ')}</p>
+    </div>
+  )
+}
+function After({ s, close }: { s: Life; close: () => void }) {
+  const line = s.log.at(-1)!
+  return (
+    <div className="rbAfter" aria-live="polite">
+      <div className="rbPrint">
+        第 {line.turn + 1} 幕　/　{line.title}
+      </div>
+      <h2>{line.choice}</h2>
+      <p>{line.result}</p>
+      {line.reaction && <blockquote>{line.reaction}</blockquote>}
+      <div className="rbDelta">
+        {line.changes.map((v, i) => (
+          <span key={i} data-bad={/ [-−]/.test(v)}>
+            {v}
+          </span>
+        ))}
+      </div>
+      {s.story &&
+        threads(s, line.turn).map((t) => (
+          <div className="rbThread" key={t}>
+            待续 · {t}
+          </div>
+        ))}
+      <button className="rbMain" autoFocus onClick={close}>
+        {s.ending
+          ? '查看这一生'
+          : s.card.id === 'interrupt'
+            ? '接听紧急呼叫'
+            : s.story?.returned === s.turn
+              ? '回到现场'
+              : '继续下一幕'}{' '}
+        <ArrowRight />
+      </button>
     </div>
   )
 }
@@ -384,7 +477,11 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
       </div>
       <article
         key={'card-' + s.turn}
-        className={'rbCard' + (major(s) ? ' rbImportant' : '')}
+        className={
+          'rbCard' +
+          (major(s) ? ' rbImportant' : '') +
+          (s.card.id === 'interrupt' ? ' rbFlash' : '')
+        }
         style={{ transform: 'translateX(' + delta + 'px) rotate(' + delta / 18 + 'deg)' }}
         onPointerDown={(e) => {
           if (!e.isPrimary || e.button !== 0) return
@@ -416,7 +513,7 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
               : major(s)
                 ? '命运转折'
                 : '第 ' + (year(s) + 1) + ' 季'}
-            　/　{['新秀', '磨合', '突破', '巅峰', '终章'][year(s)]}
+            　/　{s.story ? transition(s) : ['新秀', '磨合', '突破', '巅峰', '终章'][year(s)]}
           </div>
           <h2>{s.card.title}</h2>
           <p>{s.card.text}</p>
@@ -442,9 +539,15 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
             {extra.cost ? ' · ✦' + extra.cost : ''}
           </button>
         )}
-        <button onClick={() => show('input')}>
-          自由行动 <ChevronRight size={16} />
-        </button>
+        {s.story && scripted(s.card.id) ? (
+          <button onClick={() => show('journal')}>
+            回顾前情 <History size={16} />
+          </button>
+        ) : (
+          <button onClick={() => show('input')}>
+            自由行动 <ChevronRight size={16} />
+          </button>
+        )}
       </div>
       {note ? (
         <button
@@ -454,6 +557,7 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
           onClick={() => show('journal')}
         >
           <b>{note.choice}</b> {note.result}
+          {note.reaction && <small className="rbQuote">{note.reaction}</small>}
           <small>{note.changes.join('　')}</small>
         </button>
       ) : (
@@ -519,7 +623,7 @@ export function Rebirth() {
     set(next)
     persist(remember(book!, next))
   }
-  function act(a: Action) {
+  function act(a: Action, automated = false) {
     if (!s || s.ending) return
     const why = blocked(s, a)
     if (why) {
@@ -529,7 +633,13 @@ export function Rebirth() {
     const next = step(s, a)
     save(next)
     notify('')
-    show(a === 'draw' ? 'skill' : null)
+    const pause =
+      !automated &&
+      (major(s) ||
+        s.card.id === 'start' ||
+        next.achievements.length > s.achievements.length ||
+        (s.v.role < 78 && next.v.role >= 78))
+    show(a === 'draw' ? 'skill' : pause ? 'after' : null)
     if (next.ending) window.scrollTo(0, 0)
     if (
       next.ending ||
@@ -538,6 +648,7 @@ export function Rebirth() {
         (next.card.id === 'contract' ||
           next.card.id === 'revolt' ||
           next.card.id === 'deadline' ||
+          (!!next.story && scripted(next.card.id)) ||
           next.turn % 12 === 11))
     )
       setAuto(0)
@@ -563,7 +674,7 @@ export function Rebirth() {
     window.addEventListener('keydown', key)
     const timer = auto
       ? window.setInterval(() => {
-          if (!document.hidden) act(autoChoice(s))
+          if (!document.hidden) act(autoChoice(s), true)
         }, 1500)
       : undefined
     return () => {
@@ -577,6 +688,7 @@ export function Rebirth() {
   }
   const opened = panel === 'archive' ? inspect : s
   const titles = {
+    after: '这一刻的回响',
     bind: '系统觉醒',
     stats: '人物状态',
     network: '人物关系',
@@ -593,7 +705,7 @@ export function Rebirth() {
     view(null)
   }
   const start = (settings: Start) => {
-    save(birth(settings))
+    save(birth({ ...settings, story: 2 }))
     show('bind')
     window.scrollTo(0, 0)
   }
@@ -654,6 +766,7 @@ export function Rebirth() {
                 <Activity size={15} />
                 状态
               </button>
+              <button onClick={() => show('journal')}>记录</button>
               <button onClick={() => show('network')}>
                 <Users size={15} />
                 关系
@@ -703,9 +816,15 @@ export function Rebirth() {
         </div>
       )}
       {panel && (
-        <Modal title={titles[panel]} close={close}>
+        <Modal key={panel} title={titles[panel]} close={close}>
+          {panel === 'after' && s && <After s={s} close={close} />}
+
           {panel === 'guide' && (
             <>
+              <p>
+                年代、球队、人物及赛果均为架空创作。关键选择后先看结果，点击继续或按 Esc
+                翻篇。人物关系保留回声，人生记录里可查尚未完结的线索。需要当面答复的剧情只能选择卡上行动。
+              </p>
               <p>
                 每世 5 季，每季 12
                 幕。左滑、右滑、方向键或点选行动。每四幕有一场关键球，前两场至少赢一场才能打当季冠军战。第五季结束后生成个人档案。
@@ -765,6 +884,7 @@ export function Rebirth() {
             <div className="rbReveal">
               <Art scene="system" era={s.era} />
               <h2>{s.log.at(-1)?.result}</h2>
+              <p className="rbQuote">{s.log.at(-1)?.reaction}</p>
               {s.skills
                 .filter((i) => s.log.at(-1)?.result.includes(talents[i][0]))
                 .map((i) => (
@@ -785,6 +905,8 @@ export function Rebirth() {
               </b>
               <p>
                 {eras[s.era][1]} 年　{eras[s.era][2]}
+                <br />
+                <small>平行世界 · 原创人物与球队</small>
                 <br />
                 初始能力　{talents[s.skills[0]][0]} · {talents[s.skills[0]][1]}
               </p>

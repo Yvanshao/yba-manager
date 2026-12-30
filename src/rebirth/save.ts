@@ -10,6 +10,7 @@ export function restore({ start, moves }: RecordLife) {
   const valid = (v: number, max: number) => Number.isInteger(v) && v >= -1 && v < max
   if (
     !start ||
+    (start.story !== undefined && start.story !== 2) ||
     typeof start.name !== 'string' ||
     !start.name.trim() ||
     start.name.length > 16 ||

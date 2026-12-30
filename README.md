@@ -1,10 +1,16 @@
-# YBA：无限重生 · V0.4 Alpha 1
+# YBA：无限重生 · V0.4 Alpha 2
+
+**[在线试玩](https://yvanshao.github.io/yba-manager/)**　[第一轮正式迭代记录](docs/ITERATION-01.md)
 
 **你可以开挂，但命运永远不会按照剧本发展。**
 
 ![无限重生开局](docs/images/rebirth-cover.png)
 
-本地开发版默认进入《无限重生》。按下方「本地运行」启动，盲盒开局或自选年代、身份与系统。左右滑卡、点选或按方向键，积累技能券，在关键时刻用能力或人脉干预。自由行动由本地规则解析，不调用外部大模型。
+盲盒开局或自选年代、身份与系统。左右滑卡、点选或按方向键，积累技能券，在关键时刻用能力或人脉干预。自由行动由本地规则解析，不调用外部大模型。
+
+**第一局试试**　在末班车上跟短约队友约好暗号。两场比赛里，你会兑现承诺，还是自己出手？之后看看他开出的条件。重要选择会停下来展示结果，「人生记录」能追踪未完的线索，「人物关系」能回看当时谁说了什么。
+
+所有重生人物、球队和年代事件均为架空创作。Alpha 1 旧人生沿用原有剧情次序，新一世开启新版事件链。本地试玩和公开网址分开存档。
 
 五季共 60 幕，包含 15 次关键球。进度自动保存在当前浏览器，支持一次进行中的人生与最近 20 份往世档案。旧生涯在右上角「经典模式」中读取。详见[设计与迭代记录](docs/REBIRTH.md)。
 
@@ -12,7 +18,7 @@
 
 ## 经典模式 · V0.3 Alpha 2
 
-**[在线试玩](https://yvanshao.github.io/yba-manager/)**　[设计与验收](docs/DESIGN.md)　[名单来源](src/packs/README.md)　[更新日志](CHANGELOG.md)　[路线图](docs/ROADMAP.md)　[构建与部署](https://github.com/Yvanshao/yba-manager/actions/workflows/pages.yml)
+**[经典模式入口](https://yvanshao.github.io/yba-manager/#classic)**　[设计与验收](docs/DESIGN.md)　[名单来源](src/packs/README.md)　[更新日志](CHANGELOG.md)　[路线图](docs/ROADMAP.md)　[构建与部署](https://github.com/Yvanshao/yba-manager/actions/workflows/pages.yml)
 
 用喜欢的主队试一笔现实中难以达成的交易，或者以新秀身份争取第一份职业合同。两个视角使用同一套球员、比赛、联盟规则和赛季系统。
 
