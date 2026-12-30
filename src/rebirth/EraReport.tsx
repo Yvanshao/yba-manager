@@ -1,3 +1,4 @@
+import { playbook } from './odds.ts'
 import { useState } from 'react'
 import type { Life } from './engine.ts'
 import { edition, guest, nbaLife, seasonIndex } from './nba.ts'
@@ -101,6 +102,7 @@ export function EraReport({ s }: { s: Life }) {
   const now = seasonIndex(s)
   const [index, select] = useState(now)
   if (s.era === 3) return null
+  const tactics = playbook({ ...s, turn: index * 12 })
   const games = s.log.filter((l) => Math.floor(l.turn / 12) === index && l.finish)
   return (
     <div className="rbChronicle">
@@ -114,6 +116,11 @@ export function EraReport({ s }: { s: Life }) {
       </div>
       <Bulletin era={s.era} season={index} full />
       <div className="rbMatches">
+        <div>
+          史实 · 总冠军教练　{tactics.coach}
+          <br />
+          游戏战术演绎 · {tactics.scheme}
+        </div>
         <h3>你的赛季　/　平行人生</h3>
         {!nbaLife(s) && <small>这份旧档仍在原创联盟。下一世可选 NBA 主队并与球星互动。</small>}
         {index === now && !s.ending && (

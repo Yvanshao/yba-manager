@@ -76,7 +76,7 @@ export function ReadPlay({ s, direction }: { s: Life; direction?: 'left' | 'righ
       <Guard x={314} y={59} />
       <Guard x={94} y={167} ball />
       <g fontWeight="800" fontSize="14" textAnchor="middle">
-        <text x="414" y="43" fill="#65f6df">
+        <text x="414" y="43" fill="#65f6df" fontSize={teammate.length > 7 ? 11 : 14}>
           {teammate}
         </text>
         <text x="414" y="64" fill={ink}>

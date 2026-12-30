@@ -1,0 +1,17 @@
+YBA · 场景摄影来源 / Scene photography
+
+These photographs remain under the Unsplash License, separate from the MIT source code.
+https://unsplash.com/license
+Free photo pages checked 2026-12-30. Images are served locally as part of this game.
+The photographs set the mood. They do not depict the historical players or games in the text.
+Crops, captions and period treatments are applied in the game.
+
+arena1.jpg   https://unsplash.com/photos/basketball-game-in-a-packed-arena-at-night-KetcwXkoV5E
+court0.jpg   https://unsplash.com/photos/empty-indoor-basketball-court-with-wooden-floor-tJ6GF320Y64
+court1.jpg   https://unsplash.com/photos/indoor-photography-of-basketball-court-EKXCGy4Zsbg
+court2.jpg   https://unsplash.com/photos/empty-basketball-court-with-hoop-and-doors-3ywRO6wbF_k
+locker1.jpg   https://unsplash.com/photos/a-dark-locker-room-with-wooden-benches-and-black-lockers-run2RLJ_fb0
+locker2.jpg   https://unsplash.com/photos/gray-steel-locker-room-inside-the-room-4UbSaPKGRqc
+ball1.jpg   https://unsplash.com/photos/a-close-up-of-a-basketball-KLbLTPMbIuI
+street0.jpg   https://unsplash.com/photos/a-basketball-hoop-with-the-sun-in-the-background-pjROaQDZctU
+street1.jpg   https://unsplash.com/photos/basketball-court-during-sunset-uMOrcpN2QzI

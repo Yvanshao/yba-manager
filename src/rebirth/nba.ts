@@ -1,3 +1,4 @@
+import { roll } from './draw.ts'
 import type { Life, Start, Finish } from './engine.ts'
 import type { Card } from './cards.ts'
 import { clubs, issues } from './seasons.ts'
@@ -84,7 +85,20 @@ export function opponent(s: Life, final: boolean) {
   }
   const side = east(s.era, list.indexOf(s.team), seasonIndex(s))
   if (!final && s.turn % 12 === 11) return rivalTeam(s)
-  return list[stars[side ? 1 : 0][0]]
+  const historical = list[stars[side ? 1 : 0][0]]
+  // A defeated finalist can miss a rematch in this parallel timeline.
+  if (
+    s.plot &&
+    final &&
+    s.log.some((l) => l.finish?.champion && l.finish.matchup?.opponent === historical)
+  ) {
+    const alternatives = list.filter(
+      (team, i) => team !== historical && east(s.era, i, seasonIndex(s)) !== side,
+    )
+    const draw = roll(s.start.seed, s.turn, 333)
+    if (draw < 0.7) return alternatives[Math.floor((draw / 0.7) * alternatives.length)]
+  }
+  return historical
 }
 export function starScene(s: Life): Card {
   const { name, team, move, ally } = guest(s)

@@ -31,6 +31,10 @@ export function threads(s: Life, from?: number) {
     s.story?.pending
       .filter((t) => from === undefined || t.from === from)
       .map((t) => '第 ' + (t.from + 1) + ' 幕 · ' + prompts[t.id]) ?? []
+  for (const t of s.plot?.active ?? [])
+    if (from === undefined || t.from === from)
+      list.push('第 ' + (t.from + 1) + ' 幕 · ' + t.idea.title + ' · 赛后回访')
+  if (s.plot?.prospect === 'pending') list.push('球探手记 · 推荐信等待新秀登场')
   if (s.start.story === 3 && from === undefined && !s.ending) {
     if (route(s.start) === 'radio' && !s.seen.includes('lastCall'))
       list.push('午夜电台 · 还缺最后一段解说')
@@ -392,7 +396,11 @@ export function direct(old: Life, s: Life, a: Action, notes: string[]) {
     plan('rematch', 6)
   }
   if (id === 'rematch' && path) mark(left ? 'bait' : 'outlet')
-  if (s.v.study >= (s.start.previous?.includes('board') ? 5 : 2) && s.turn < 43 && id !== 'board')
+  if (
+    s.v.study >= (s.plot ? 4 + (s.start.seed % 5) : s.start.previous?.includes('board') ? 5 : 2) &&
+    s.turn < 43 &&
+    id !== 'board'
+  )
     plan('board', 2)
   if (id === 'board' && path) {
     st.test = left ? 'cut' : 'decoy'
@@ -648,6 +656,7 @@ export function prophecy(s: Life) {
   )
 }
 export function transition(s: Life) {
+  if (s.card.settle) return '接第 ' + (s.card.settle.lead.from + 1) + ' 幕'
   if (s.card.id === 'interrupt') return '紧急插播'
   if (s.story?.returned === s.turn) return '回到被打断的现场'
   const source = s.story?.pending.find((t) => t.id === s.card.id)

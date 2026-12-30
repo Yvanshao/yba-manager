@@ -1,3 +1,4 @@
+import { FieldPhoto, frame } from './FieldPhoto.tsx'
 import { ReadPlay } from './ReadPlay.tsx'
 import { useState } from 'react'
 import { Camera, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -25,10 +26,13 @@ export function Scene({
   const plate = first && direction ? (direction === 'left' ? 'duel' : 'cat') : sceneFor(s)
   const pass = direction === 'special'
   const assist = g && pass
+  const shot = frame(s)
   return (
     <div className="rbPhoto" data-side={direction}>
       {g && (diagram || (direction && (!assist || g.teammate !== '大橘'))) ? (
         <ReadPlay s={s} direction={direction} />
+      ) : shot && !(assist && g.teammate === '大橘') ? (
+        <FieldPhoto kind={shot} s={s} />
       ) : plate ? (
         <Picture s={s} plate={plate} />
       ) : assist && g.teammate === '大橘' ? (

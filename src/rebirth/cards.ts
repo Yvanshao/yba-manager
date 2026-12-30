@@ -1,3 +1,4 @@
+import type { Pitch, Lead, Move } from './odds.ts'
 export type Face =
   | 'hero'
   | 'coach'
@@ -31,6 +32,8 @@ export type Effect = Partial<
 >
 export type Choice = [string, Effect, string]
 export type Card = {
+  pitch?: Pitch
+  settle?: { lead: Lead; ok: boolean; other?: Move }
   id: string
   face: Face
   title: string

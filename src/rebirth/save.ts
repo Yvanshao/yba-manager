@@ -12,6 +12,8 @@ export function restore({ start, moves }: RecordLife) {
   const valid = (v: number, max: number) => Number.isInteger(v) && v >= -1 && v < max
   if (
     !start ||
+    (start.edition !== undefined &&
+      (start.edition !== 6 || start.story !== 3 || (start.era !== 3 && start.nba === undefined))) ||
     (start.story !== undefined && start.story !== 2 && start.story !== 3) ||
     (start.relic !== undefined &&
       (start.story !== 3 || !['ticket', 'ring', 'shoes'].includes(start.relic))) ||

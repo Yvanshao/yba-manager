@@ -1,5 +1,17 @@
+import { lottery, roll as dice } from './draw.ts'
+import {
+  type Plot,
+  emptyPlot,
+  pitch,
+  due,
+  change,
+  boost,
+  intervention,
+  guidance,
+  newMate,
+} from './odds.ts'
 import { aftermath } from './aftermath.ts'
-import { opening, routeEnding } from './routes.ts'
+import { opening, routeEnding, route } from './routes.ts'
 import {
   nbaLife,
   debutClub,
@@ -78,6 +90,7 @@ const counters = ['training', 'party', 'study', 'teamplay', 'rebellion'] as cons
 type NPC = (typeof people)[number]
 type Values = Required<Effect>
 export type Start = {
+  edition?: 6
   story?: 2 | 3
   nba?: number
   previous?: string[]
@@ -89,6 +102,11 @@ export type Start = {
   system: number
 }
 export type Action =
+  | 'inspect'
+  | 'wait'
+  | 'bargain'
+  | 'contact'
+  | 'resist'
   | 'left'
   | 'right'
   | 'special'
@@ -122,6 +140,7 @@ type Note = {
   changes: string[]
 }
 export type Life = {
+  plot?: Plot
   story?: Story
   start: Start
   turn: number
@@ -153,7 +172,11 @@ export type Life = {
 const clamp = (n: number) => Math.max(0, Math.min(100, n))
 const pick = <T>(arr: T[], roll: number) => arr[Math.floor(roll * arr.length)]
 const flip = (s: Life, salt: number) =>
-  random((s.start.seed ^ Math.imul(s.turn + 5, 0x9e3779b1) ^ Math.imul(salt, 0x85ebca6b)) >>> 0)()
+  s.plot
+    ? dice(s.start.seed, s.turn, salt)
+    : random(
+        (s.start.seed ^ Math.imul(s.turn + 5, 0x9e3779b1) ^ Math.imul(salt, 0x85ebca6b)) >>> 0,
+      )()
 const add = (list: string[], value: string) => {
   if (!list.includes(value)) list.push(value)
 }
@@ -161,6 +184,7 @@ export function personLabel(s: Life, key: NPC) {
   if (key === 'coach' && s.story && (flag(s, 'mentor') || flag(s, 'motion'))) return '教练组'
   return names[key]
 }
+export const goal = (s: Life) => (s.plot ? Math.min(10, 2 + s.level) : 2)
 export function year(s: Life) {
   return Math.floor(Math.min(s.turn, length - 1) / 12)
 }
@@ -184,7 +208,7 @@ const initial: Card = {
   ],
 }
 export function birth(start: Start): Life {
-  const rng = random(start.seed)
+  const rng = random(start.edition ? Math.floor(dice(start.seed, 0, 311) * 4294967296) : start.seed)
   const roll = (n: number) => Math.floor(rng() * n)
   const choose = (v: number, n: number) => (v === -1 ? roll(n) : v)
   const era = choose(start.era, 4),
@@ -217,7 +241,8 @@ export function birth(start: Start): Life {
         '体检报告上写着「不建议再打职业比赛」。',
       ][origin] + '路野把球扔给你，让你当场证明自己。身后的猫头吉祥物却喊出了你上一世的名字。',
   }
-  return {
+  const life: Life = {
+    ...(start.edition ? { plot: emptyPlot() } : {}),
     ...(start.story ? { story: debut() } : {}),
     start,
     turn: 0,
@@ -250,6 +275,8 @@ export function birth(start: Start): Life {
     card: opening(start) ?? card,
     ending: '',
   }
+  if (start.edition && route(start) === 'open') life.card = pitch(life, true)!
+  return life
 }
 const secret: Card[] = [
   {
@@ -455,7 +482,8 @@ export function gameContext(s: Life) {
         '科比·布莱恩特',
       ].includes(plan.name))
   const teammate =
-    s.story?.bond === 'promise'
+    newMate(s) ??
+    (s.story?.bond === 'promise'
       ? world(s).mate
       : flag(s, 'duo')
         ? '大橘'
@@ -465,7 +493,7 @@ export function gameContext(s: Life) {
             ? plan.name
             : s.story && ['partner', 'sold'].includes(s.story.bond)
               ? world(s).mate
-              : '队友阿远'
+              : '队友阿远')
   const open =
     lastDuel?.hit && lastDuel.play === 'dish'
       ? false
@@ -495,6 +523,8 @@ function match(s: Life): Card {
               : '揭幕战',
     text:
       (learned ? '对手看过你上季门票战的得分录像。' : '') +
+      (s.plot && final && s.titles ? '对手拆过你夺冠的每一球。' : '') +
+      guidance(s) +
       scouting(s) +
       (s.start.story === 3 ? forkLead(s) : '') +
       (s.story ? gameLead(s) : '') +
@@ -502,7 +532,7 @@ function match(s: Life): Card {
       ' 比 ' +
       (score + down) +
       '，还剩 ' +
-      (5 + Math.floor(flip(s, 36) * 12)) +
+      (5 + Math.floor(flip(s, 36) * 12) + Number(down > 0 && flag(s, 'second'))) +
       ' 秒。对手' +
       defense +
       '，' +
@@ -526,7 +556,7 @@ function match(s: Life): Card {
   }
 }
 function deal(s: Life): Card {
-  if (nbaLife(s) && !s.story?.suspended) {
+  if (!s.plot && nbaLife(s) && !s.story?.suspended) {
     const day = s.turn % 12,
       season = year(s)
     const slot =
@@ -563,18 +593,34 @@ function deal(s: Life): Card {
         '你在退役申请上多添了四个字。最后一战，由你来画战术。',
       ],
     }
+  if (s.plot && !s.story?.suspended) {
+    const resolve = due(s)
+    if (resolve) return resolve
+  }
   if (s.story) {
     const continuation = nextScene(s, flip(s, 515))
     if (continuation) return continuation
+  }
+  if (s.plot) {
+    const day = s.turn % 12
+    if (
+      nbaLife(s) &&
+      day < 3 &&
+      !s.seen.slice(year(s) * 12).includes('nbaStar') &&
+      flip(s, 110) < (s.v.role >= 55 ? 0.32 : 0.18)
+    )
+      return starScene(s)
+    const opportunity = pitch(s)
+    if (opportunity) return opportunity
   }
   const rules: Record<string, boolean> = {
     ticket: flag(s, 'ticket') && s.turn >= 2,
     contract: flag(s, 'trial') && s.turn >= 5,
     presscat: s.story ? flag(s, 'catWin') : flag(s, 'duo') && s.wins >= 1,
-    dance: v.party >= 2,
+    dance: v.party >= (s.plot ? 3 : 2),
     dance2: flag(s, 'dancer') && v.skill > 55,
     rivalry: v.rival >= 57,
-    revolt: v.rebellion >= 3,
+    revolt: (!s.plot || !flag(s, 'quit')) && v.rebellion >= (s.plot ? 4 : 3),
     hurt: v.health < 29,
     phone:
       !(nbaLife(s) && s.turn % 12 < 3) &&
@@ -588,11 +634,30 @@ function deal(s: Life): Card {
       (v.coach < 45 || s.wins < 4),
   }
   const unlocked = secret.filter((c) => rules[c.id] && !seen.includes(c.id))
-  if (unlocked.length && (!secret.some((c) => c.id === seen.at(-1)) || flip(s, 86) > 0.65))
-    return offerCard(s, pick(unlocked, flip(s, 2)))
+  if (unlocked.length && (!secret.some((c) => c.id === seen.at(-1)) || flip(s, 86) > 0.65)) {
+    const c = offerCard(s, pick(unlocked, flip(s, 2)))
+    return s.plot && s.era < 2 && c.id === 'coachChange'
+      ? { ...c, text: c.text.replace('发来一条没有署名的告别短信', '托人送来一封没有署名的告别信') }
+      : c
+  }
+  const catDays = ['catpaw', 'flag', 'seam', 'fanmail', 'livecam']
+  if (
+    s.plot &&
+    s.turn >= 10 &&
+    v.mascot >= 25 &&
+    !s.start.previous?.some((k) => catDays.includes(k)) &&
+    !seen.some((k) => catDays.includes(k) || k === 'start') &&
+    flip(s, 613) < 0.0025
+  ) {
+    return pick(
+      cards.filter((c) => catDays.includes(c.id) && (!c.eras || c.eras.includes(s.era))),
+      flip(s, 614),
+    )
+  }
   const eligible = cards.filter(
     (c) =>
-      (s.start.story !== 3 || c.id !== 'gravity') &&
+      (!s.plot || !catDays.includes(c.id)) &&
+      (s.plot || s.start.story !== 3 || c.id !== 'gravity') &&
       (!s.story || c.id !== 'bath' || s.story.lastWin) &&
       (!c.eras || c.eras.includes(s.era)) &&
       !seen.slice(-12).includes(c.id),
@@ -603,7 +668,19 @@ function deal(s: Life): Card {
     const consequence = aftermath(s)
     if (consequence) return consequence
   }
-  const drawn = pick(unseen.length ? unseen : fresh.length ? fresh : eligible, flip(s, 8))
+  const options = unseen.length ? unseen : fresh.length ? fresh : eligible
+  const drawn = s.plot
+    ? lottery(
+        options,
+        (c) =>
+          1 +
+          (c.eras ? 3 : 0) +
+          (c.face === ['coach', 'street', 'team', 'agent'][s.origin] ? 1.4 : 0) +
+          (c.face === s.card.face ? -0.8 : 0) +
+          (c.face === 'night' && s.system === 1 ? 1.4 : 0),
+        flip(s, 8),
+      )!
+    : pick(options, flip(s, 8))
   if (s.story && (flag(s, 'motion') || flag(s, 'mentor'))) {
     const update = (option: Choice): Choice => [
       option[0].replaceAll('梁策', '新教练'),
@@ -632,6 +709,11 @@ const option = (text: string, e: Effect, result: string, cost = 0): Option => ({
 })
 export function special(s: Life): Option | undefined {
   const { v, card, skills } = s
+  if (card.settle) return
+  if (card.pitch) {
+    const c = intervention(s, 'special')
+    return c ? { choice: c, cost: 1 } : undefined
+  }
   if (card.id === 'game') {
     const { teammate } = gameContext(s)
     return {
@@ -690,6 +772,11 @@ export function special(s: Life): Option | undefined {
 }
 // Only known intents reach the rules engine. Input is never executed or saved.
 export function interpret(text: string): Action | undefined {
+  if (/查证|调查|寻找证据|研究线索/.test(text)) return 'inspect'
+  if (/还价|谈判|保底/.test(text)) return 'bargain'
+  if (/观望|等等|不干预|不表态/.test(text)) return 'wait'
+  if (/找熟人|人脉|搭桥|托人/.test(text)) return 'contact'
+  if (/拒绝系统|关闭系统/.test(text)) return 'resist'
   if (/作弊|无限|修改|属性|数值|拉满|直接夺冠|\d/.test(text)) return
   if (/吉祥物|大橘|猫头/.test(text) && /试训|入队|签|训练/.test(text)) return 'audition'
   if (/路野|宿敌/.test(text) && /训练|练球|加练|一起/.test(text)) return 'invite'
@@ -751,6 +838,11 @@ function initiative(s: Life, act: Action): Option | undefined {
     )
 }
 export function choices(s: Life, act: Action): Option | undefined {
+  if (s.card.settle) return act === 'left' || act === 'right' ? { choice: s.card[act] } : undefined
+  if (s.card.pitch && act !== 'left' && act !== 'right' && act !== 'special') {
+    const c = intervention(s, act)
+    return c ? { choice: c } : undefined
+  }
   if (act === 'legacy' || act === 'signature') return extra(s, act)
   if (act === 'special') return special(s)
   if (forkCard(s)) {
@@ -835,6 +927,7 @@ function play(
   const meeting = gamePlan(s)
   if (meeting?.style === style) notes.push(meeting.name + ' · 赛前演练生效')
   const adjustment =
+    boost(s, style, down, notes) +
     (meeting?.style === style ? 0.12 : 0) +
     (s.start.story === 3 ? matchBonus(s, action, style, notes) : 0) +
     (s.story ? advantage(s, style, defense, notes) : 0) +
@@ -847,7 +940,7 @@ function play(
         ? -0.035
         : 0) -
     0.025 * year(s) -
-    (final ? 0.1 : 0)
+    (final ? (s.plot ? 0.18 + 0.04 * Math.min(3, s.titles) : 0.1) : 0)
   const activeSkill = pass
     ? has(6)
       ? 6
@@ -867,7 +960,9 @@ function play(
             : -1
   if (activeSkill >= 0) notes.push(talents[activeSkill][0] + '生效')
   if (final) notes.push('决赛防守升级')
-  const hit = flip(s, 90) < Math.min(0.95, Math.max(0.07, chance + adjustment))
+  if (final && s.plot && s.titles) notes.push('冠军被重点研究 · 防守再升级')
+  const hit =
+    flip(s, 90) < Math.min(final && s.plot ? 0.85 : 0.95, Math.max(0.07, chance + adjustment))
   const a = score + (hit ? points : 0),
     b = score + down
   const overtime = a === b
@@ -948,7 +1043,7 @@ function play(
       '',
       {
         health: (big ? 17 : 0) - (s.era === 1 && !long ? 10 : 5),
-        fame: title ? 8 : won ? 3 : -1,
+        fame: (title ? 8 : won ? 3 : -1) + (won && flag(s, 'column') ? 2 : 0),
         cash: (title ? 9 : won ? 3 : 1) + (big && flag(s, 'owner') ? 10 : 0),
         mind: won ? 4 : -5,
         role: won ? 4 : -4,
@@ -965,6 +1060,17 @@ export function step(old: Life, act: Action): Life {
   if (error) throw Error(error)
   const s: Life = {
     ...old,
+    ...(old.plot
+      ? {
+          plot: {
+            ...old.plot,
+            active: [...old.plot.active],
+            links: { ...old.plot.links },
+            edges: [...old.plot.edges],
+            future: [...old.plot.future],
+          },
+        }
+      : {}),
     ...(old.story ? { story: { ...old.story, pending: [...old.story.pending] } } : {}),
     v: { ...old.v },
     flags: [...old.flags],
@@ -979,10 +1085,11 @@ export function step(old: Life, act: Action): Life {
   if (act === 'draw') {
     const pool = [0, 1, 2, 3, 4, 5, 6, 7].filter((n) => !s.skills.includes(n))
     s.tickets--
+    if (s.plot && s.skills.filter((i) => i < 8).length >= 5) pool.length = 0
     if (pool.length) learn(s, pick(pool, flip(s, 61 + s.skills.length)), notes)
     else {
       s.focus += 2
-      notes.push('基础技能集齐，转化为 2 命运点')
+      notes.push(s.plot ? '五个抽取栏已满，转化为 2 命运点' : '基础技能集齐，转化为 2 命运点')
     }
     const reply = s.story
       ? reaction(old, s, act, pool.length ? talents[s.skills[old.skills.length]][0] : undefined)
@@ -1005,7 +1112,16 @@ export function step(old: Life, act: Action): Life {
     s.focus -= cost
     notes.push('命运点 −' + cost)
   }
+  if (s.plot) change(s, act, notes)
   const path = act === 'left' || act === 'right'
+  if (
+    s.plot &&
+    (id === 'endrace' || id === 'endref') &&
+    s.skills.includes(0) &&
+    s.skills.includes(2) &&
+    !s.skills.includes(8)
+  )
+    learn(s, 8, notes)
   if (id === 'start' && act === 'right') add(s.flags, 'ticket')
   if ((id === 'ticket' && act === 'left') || (act === 'audition' && s.v.mascot >= 30))
     add(s.flags, 'trial')
@@ -1071,8 +1187,8 @@ export function step(old: Life, act: Action): Life {
     const metric = (x: Life) =>
       [x.v.training + x.v.teamplay, x.v.party + x.v.rebellion, x.v.study + x.wins][s.system]
     s.progress += metric(s) - metric(old) + Number((s.turn + 1) % 6 === 0)
-    while (s.progress >= 2) {
-      s.progress -= 2
+    while (s.progress >= goal(s)) {
+      s.progress -= goal(s)
       s.level++
       s.tickets++
       s.focus++
@@ -1085,6 +1201,10 @@ export function step(old: Life, act: Action): Life {
   if (s.titles > old.titles) add(s.achievements, flag(s, 'quit') ? '不靠系统也夺冠' : '第一枚戒指')
   if (flag(s, 'owner')) add(s.achievements, '给自己发工资')
   if (v.role >= 78 && old.v.role < 78) notes.push('升为球队核心')
+  if (s.plot && game?.finish.champion && game.finish.matchup)
+    s.plot.future.push(
+      '第 ' + (year(s) + 1) + ' 季 · ' + s.team + '击败' + game.finish.matchup.opponent + '夺冠',
+    )
   if (s.story) direct(old, s, act === 'signature' && style === 'dish' ? 'special' : act, notes)
   if (s.start.story === 3) {
     branch(s, old, act, notes)
@@ -1130,6 +1250,9 @@ function epilogue(s: Life) {
   const { v, titles } = s
   if (s.story && s.achievements.includes('消失的四十七场') && s.titles)
     return '记得四十八种结局的人'
+  if (s.plot && flag(s, 'second')) return '多活了一秒的人'
+  if (s.plot && flag(s, 'scout') && s.v.study >= 4) return '比选秀早一步的球探'
+  if (s.plot && s.achievements.includes('错鞋炼金术') && titles) return '穿错鞋的冠军'
   if (flag(s, 'benchBoss')) return '穿球衣的主教练'
   if (flag(s, 'owner')) return '把主场买下来的人'
   if (flag(s, 'duo')) return titles ? '人猫双核传奇' : '最受欢迎的落选搭档'
@@ -1184,6 +1307,8 @@ export function familiar(s: Life) {
 }
 export function major(s: Life) {
   return (
+    !!s.card.pitch ||
+    !!s.card.settle ||
     forkCard(s) ||
     (!!s.story && (scripted(s.card.id) || s.card.id === 'start')) ||
     s.card.id === 'game' ||

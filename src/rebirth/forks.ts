@@ -42,6 +42,7 @@ export function identity(s: Life) {
   return role < 0 ? '' : vocations[role]
 }
 const ids = [
+  'recruit',
   'radioDay',
   'shadow',
   'frequency',
@@ -206,6 +207,7 @@ export function scene3(s: Life, roll: number): Card | undefined {
     }
   }
   if (
+    (s.start.edition !== 6 || roll < 0.23) &&
     t >= 17 &&
     t <= 26 &&
     !done('craft') &&
@@ -450,8 +452,9 @@ export function forkLead(s: Life) {
       (plan.move === 'long' ? '远投' : plan.move === 'dish' ? '分球' : '突破') +
       (plan.bonus > 0 ? '有利。' : '易被识破。')
     )
-  if (s.turn === 7) return has(s, 'inside') ? '街区挑战，攻筐有利。' : '街区挑战，远投有利。'
-  if (s.turn === 59)
+  if (s.turn === 7 && route(s.start) === 'ticket')
+    return has(s, 'inside') ? '街区挑战，攻筐有利。' : '街区挑战，远投有利。'
+  if (s.turn === 59 && route(s.start) === 'ticket')
     return (has(s, 'inside') !== has(s, 'counter') ? '攻筐' : '远投') + '能破解旧招。'
   if (debt(s)) return '干拔增强，突破被封。'
   if (has(s, 'back') && s.turn === 35) return '复出首战。'

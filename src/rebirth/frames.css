@@ -1,0 +1,149 @@
+.rbFrame,
+.rbTimeSlip {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  background: #101c28;
+  overflow: hidden;
+}
+.rbFrame img,
+.rbTimeSlip svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 48%;
+}
+.rbFrame[data-scene='street1'] img {
+  object-position: center 27%;
+}
+.rbFrame[data-scene='court2'] img {
+  object-position: center 35%;
+}
+.rbFrame[data-scene='locker1'] img {
+  object-position: center 64%;
+}
+.rbFrame[data-scene='arena1'] img {
+  object-position: center 72%;
+}
+.rbFrame[data-period='0'] img {
+  filter: grayscale(1) sepia(0.3) contrast(1.06);
+}
+.rbFrame[data-period='1'] img {
+  filter: sepia(0.18) saturate(1.25) contrast(1.1);
+}
+.rbFrame:after,
+.rbTimeSlip:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(0deg, #0a1019c9, transparent 34%),
+    repeating-linear-gradient(0deg, transparent 0 3px, #14191f10 3px 4px);
+  box-shadow: inset 0 0 45px #11182066;
+}
+.rbFrame figcaption {
+  position: absolute;
+  z-index: 1;
+  bottom: 10px;
+  left: 14px;
+  color: #fff3d5;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  font-weight: 650;
+  text-shadow: 0 1px 3px black;
+}
+.rbFrame figcaption strong {
+  border-bottom: 2px solid var(--flare);
+  font:
+    italic 800 18px 'Barlow Condensed',
+    sans-serif;
+}
+.rbTimeSlip {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 23px, #00bbcc18 23px 24px),
+    repeating-linear-gradient(0deg, #0e1f2a 0 23px, #19424c 23px 24px);
+}
+.rbAgency {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 9px;
+}
+.rb .rbAgency button {
+  border: 1px solid #547076;
+  color: #e0efe5;
+  flex: auto;
+  justify-content: center;
+  border-radius: 1px;
+  font-size: 13px;
+  min-height: 37px;
+  padding: 4px 8px;
+}
+.rb .rbAgency button:disabled {
+  opacity: 0.5;
+}
+.rb .rbAgency button:hover:not(:disabled) {
+  background: var(--mint);
+  color: var(--coal);
+}
+.rb .rbCard .rbText h2 {
+  text-wrap: balance;
+  font-size: clamp(20px, 2.05vw, 27px);
+  line-height: 1.27;
+}
+.rb .rbCard .rbText p {
+  line-height: 1.68;
+}
+.rb .rbGazette {
+  box-shadow: inset 0 -4px var(--coal);
+  background-image: repeating-linear-gradient(0deg, transparent 0 3px, #16213607 3px 4px);
+}
+.rb .rbGazette h3 {
+  font-family: 'Songti SC', 'STSong', 'SimSun', serif;
+  font-weight: 900;
+}
+.rb .rbGazette .rbDateline {
+  border-bottom: 3px double currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rbCard .rbFrame img {
+    animation: rbExpose 0.32s ease-out;
+  }
+  .rbTimeSlip svg {
+    animation: rbShock 0.38s ease-out;
+  }
+  .rbAgency button:active {
+    transform: translateY(2px);
+  }
+}
+@keyframes rbExpose {
+  from {
+    opacity: 0.65;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rbShock {
+  from {
+    opacity: 0.5;
+    transform: scale(1.08);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (max-width: 540px) {
+  .rb .rbCard .rbText p {
+    font-size: 15px;
+    line-height: 1.58;
+  }
+  .rb .rbAgency button {
+    min-height: 40px;
+  }
+  .rbFrame figcaption {
+    font-size: 11px;
+  }
+}

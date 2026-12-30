@@ -1,9 +1,11 @@
+import { pathFor } from './draw.ts'
 import type { Life, Start } from './engine.ts'
 import type { Card } from './cards.ts'
 
 // Only the last life's event keys travel with a new save. Replays never consult
 // the mutable bookshelf. Alternate the opening, its consequences and the finale together.
 export function route(start: Start) {
+  if (start.edition === 6) return pathFor(start)
   const prior = start.previous?.[0]
   if (!prior || prior === 'shadow') return 'ticket'
   if (prior === 'radioDay') return 'shadow'
@@ -50,7 +52,7 @@ export function opening(start: Start): Card | undefined {
 const actions = (s: Life) => s.moves.filter((a) => a !== 'draw')
 export function routeCard(s: Life): Card | undefined {
   const path = route(s.start)
-  if (path === 'ticket' || s.story?.suspended || s.turn % 4 === 3) return
+  if (path === 'open' || path === 'ticket' || s.story?.suspended || s.turn % 4 === 3) return
   const radio = path === 'radio'
   const picked = (id: string) => actions(s)[s.seen.indexOf(id)] === 'left'
   const first = picked(radio ? 'radioDay' : 'shadow')
@@ -250,7 +252,7 @@ export function routeCard(s: Life): Card | undefined {
 }
 export function routePlan(s: Life) {
   const path = route(s.start)
-  if (path === 'ticket') return
+  if (path === 'open' || path === 'ticket') return
   const radio = path === 'radio'
   const moves = actions(s)
   const pick = (id: string) => moves[s.seen.indexOf(id)] === 'left'

@@ -1,12 +1,13 @@
 {
   "name": "yba-manager",
-  "version": "0.4.0-alpha.5",
+  "version": "0.4.0-alpha.6",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "node --test tests/*.test.ts",
+    "playtest": "node scripts/playtest.ts",
     "preview": "vite preview"
   },
   "engines": {
