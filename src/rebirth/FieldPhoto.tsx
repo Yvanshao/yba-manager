@@ -30,6 +30,7 @@ export function useMatchPhoto(s: Life) {
   useEffect(() => {
     if (
       s.era === 3 ||
+      !!s.arc?.post ||
       (s.tour ? !fixture({ ...s, turn: s.turn + 1 }) || s.tour.rehab : s.turn % 4 !== 2) ||
       (s.turn === 30 && s.flags.includes('leave'))
     )
@@ -81,6 +82,9 @@ export function frame(s: Life): keyof typeof scenes | 'signal' | undefined {
   const { id, face } = s.card
   if (
     [
+      'portal8',
+      'rewind8',
+      'receipt8',
       'turnstile7',
       'askmeteor',
       'endmeteor',
@@ -121,6 +125,8 @@ export function frame(s: Life): keyof typeof scenes | 'signal' | undefined {
   )
     return
   const alt = (s.turn + s.start.seed) % 2
+  if (id === 'second8') return 'locker1'
+  if (id === 'echo8') return s.arc?.post?.ally ? 'court1' : 'street0'
   if (id === 'game') return matchPhoto(s.era, s.turn)
   if (id === 'nbaStar' || id.endsWith('star'))
     return (['court1', 'court2', 'court0'] as const)[s.era]
@@ -178,7 +184,7 @@ export function FieldPhoto({ s, kind }: { s: Life; kind: NonNullable<ReturnType<
           >
             {s.card.id.endsWith('meteor')
               ? '00:00 + 01'
-              : y + ' // ' + String(s.turn + 1).padStart(2, '0')}
+              : y + ' // ' + String(s.seen.length + 1).padStart(2, '0')}
           </text>
         </svg>
       </div>

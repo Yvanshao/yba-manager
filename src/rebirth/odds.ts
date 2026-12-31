@@ -1,3 +1,4 @@
+import { chapter } from './time8.ts'
 import type { Action, Life } from './engine.ts'
 import type { Card, Choice, Face } from './cards.ts'
 import { home } from './tour.ts'
@@ -385,7 +386,21 @@ export function pitch(s: Life, first = false): Card | undefined {
   const r = (k: number) => roll(s.start.seed, s.turn, k)
   const rare =
     !first && s.turn > 8 && s.skills.length > 1 && r(991) < 0.0008 && !s.seen.includes('askmeteor')
-  if (!first && !rare && r(501) > (p.active.length ? 0.17 : 0.36)) return
+  const iron =
+    !first &&
+    s.arc &&
+    s.arc.misses >= 2 &&
+    roll(s.start.seed, 0, 2990) < 0.19 &&
+    !s.seen.includes('askunion')
+      ? pool(s).find((x) => x.id === 'union')
+      : undefined
+  if (
+    !first &&
+    !rare &&
+    !iron &&
+    r(501) > (s.arc ? (s.turn < 7 ? 0.33 : 0.18) : p.active.length ? 0.17 : 0.36)
+  )
+    return
   const idea: Pitch | undefined = rare
     ? {
         id: 'meteor',
@@ -402,7 +417,8 @@ export function pitch(s: Life, first = false): Card | undefined {
         win: '时钟承认你是时间的合法持有人',
         cost: '下一场球要补交利息',
       }
-    : lottery(
+    : (iron ??
+      lottery(
         pool(s),
         (a) =>
           s.seen.includes('ask' + a.id)
@@ -411,7 +427,7 @@ export function pitch(s: Life, first = false): Card | undefined {
               (s.start.previous?.includes('ask' + a.id) ? 0.2 : 1) *
               (s.v[a.role] >= 45 ? 1.35 : 1),
         r(502),
-      )
+      ))
   if (!idea) return
   const opposing = idea.move === 'dish' ? 'long' : 'dish'
   const intent: Record<string, [string, string]> = {
@@ -608,7 +624,7 @@ export function due(s: Life): Card | undefined {
                 : '你临场换了打法。'
   const text =
     '第 ' +
-    (from + 1) +
+    chapter(s, from) +
     ' 幕 · ' +
     x.actor +
     '看完 ' +

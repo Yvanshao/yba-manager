@@ -95,6 +95,7 @@ export function guest(s: Life) {
   return { team: list[index], name, move, ally: !!home }
 }
 export function opponent(s: Life, final: boolean) {
+  if (s.turn % 12 === 3 && s.arc?.grudge && s.arc.grudge !== s.team) return s.arc.grudge
   if (s.turn % 12 === 7) return rivalTeam(s)
   if (s.tour && s.turn % 12 !== 3) {
     const names = clubs[s.era],

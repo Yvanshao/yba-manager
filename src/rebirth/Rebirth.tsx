@@ -1,3 +1,7 @@
+import { choices } from './engine.ts'
+import { arcPrize, newScene } from './arc8.ts'
+import { mentorLabels } from './mentors8.ts'
+import { numberOf } from './time8.ts'
 import { useMatchPhoto } from './FieldPhoto.tsx'
 import { clubProfile } from './clubs7.ts'
 import { home as homeUnit, summary } from './tour.ts'
@@ -177,7 +181,7 @@ function Landing({
       <div className="rbCover" data-era={visual}>
         <div className="rbPrint">
           <span>YBA　/　命运特刊</span>
-          <span>VOL. 07　✦　RE:BIRTH</span>
+          <span>VOL. 08　✦　RE:BIRTH</span>
         </div>
         <div className="rbCoverTitle">
           无限重生<span>∞</span>
@@ -193,7 +197,8 @@ function Landing({
         {active ? (
           <>
             <h1>
-              {active.start.name}的第 {year(active) + 1} 季
+              {active.start.name}
+              {active.arc?.post ? '的第二人生' : '的第 ' + (year(active) + 1) + ' 季'}
             </h1>
             <p>
               {eras[active.era][0]}时代　·　{active.team}　·　{status(active)}
@@ -204,10 +209,10 @@ function Landing({
             )}
             <div className="rbResume">
               <b>
-                第 {active.turn + 1} 幕　{active.card.title}
+                第 {active.seen.length + 1} 幕　{active.card.title}
               </b>
               <p>{active.card.text}</p>
-              {!active.tour && <small>存档沿用旧赛制，下一世启用 Vol.07 淘汰与生涯规则。</small>}
+              {!active.arc && <small>本世沿用旧规则，下一世启用 Vol.08 传承与退役分岔。</small>}
             </div>
             <button className="rbMain" onClick={resume}>
               继续这一世 <ArrowRight />
@@ -332,33 +337,42 @@ function Reality({ s, show }: { s: Life; show: Show }) {
       </div>
       <p>
         {s.team}　/　{status(s)}
-        {identity(s) && <span className="rbCareer">{identity(s)}</span>}
+        {!s.arc?.post && identity(s) && <span className="rbCareer">{identity(s)}</span>}
       </p>
-      {s.tour && (
+      {s.arc?.post ? (
         <div className="rbTeamBrief">
-          <b>
-            第 {year(s) + 1} 季 · {summary(s)}
-          </b>
-          {homeUnit(s) && (
-            <small>
-              {homeUnit(s)!.coach} · {homeUnit(s)!.goal} / {homeUnit(s)!.scheme}
-            </small>
-          )}
-          {s.tour.deal && (
-            <small>
-              场外 ·{' '}
-              {
-                {
-                  iron: '失手代言',
-                  hearing: '联盟审查',
-                  school: '投篮学校',
-                  factory: '器材股东',
-                  closed: '已解约',
-                }[s.tour.deal]
-              }
-            </small>
-          )}
+          <b>球员篇 · {s.arc.post.ending}</b>
+          <small>
+            {s.arc.post.friend} / {s.arc.post.target}
+          </small>
         </div>
+      ) : (
+        s.tour && (
+          <div className="rbTeamBrief">
+            <b>
+              第 {year(s) + 1} 季 · {summary(s)}
+            </b>
+            {homeUnit(s) && (
+              <small>
+                {homeUnit(s)!.coach} · {homeUnit(s)!.goal} / {homeUnit(s)!.scheme}
+              </small>
+            )}
+            {s.tour.deal && (
+              <small>
+                场外 ·{' '}
+                {
+                  {
+                    iron: '失手代言',
+                    hearing: '联盟审查',
+                    school: '投篮学校',
+                    factory: '器材股东',
+                    closed: '已解约',
+                  }[s.tour.deal]
+                }
+              </small>
+            )}
+          </div>
+        )
       )}
       {(['skill', 'health', 'mind', 'fame', 'role'] as const).map((k) => (
         <div className="rbValue" key={k}>
@@ -400,7 +414,7 @@ function System({ s, draw }: { s: Life; draw: () => void }) {
         <Radio size={16} /> {quit ? '信号中断' : '02 / 已绑定'}　LV.{s.level}
       </div>
       <h2>{quit ? '系统已离职' : systems[s.system][0]}</h2>
-      {!quit && (
+      {!quit && !s.arc?.post && (
         <div className="rbQuest">
           <b>
             {systems[s.system][2]}　{s.progress}/{goal(s)}
@@ -424,12 +438,33 @@ function System({ s, draw }: { s: Life; draw: () => void }) {
       <div className="rbSplit">
         命运点 <b>✦ {s.focus}</b>
       </div>
-      <button className="rbMain" disabled={!s.tickets || !!s.ending} onClick={draw}>
+      <button
+        className="rbMain"
+        disabled={!s.tickets || !!s.ending || !!s.arc?.post}
+        onClick={draw}
+      >
         <Ticket size={18} />
         {s.plot && s.skills.filter((i) => i < 8).length >= 5
           ? '转化为 2 命运点'
           : '抽取技能'}　× {s.tickets}
       </button>
+      {s.arc && (
+        <>
+          <h3>{s.arc.post ? '退役资产' : '手记与奇遇'}</h3>
+          <div className="rbTalents">
+            {[...mentorLabels(s), ...arcPrize(s)].map((x) => (
+              <div key={x}>
+                <b>{x}</b>
+              </div>
+            ))}
+            <div>
+              <small>
+                累计底薪 {s.arc.salary} 万 · 锅厂 {s.arc.sponsor} 万
+              </small>
+            </div>
+          </div>
+        </>
+      )}
       <h3>已获得的能力</h3>
       <div className="rbTalents">
         {s.skills.map((i) => (
@@ -476,7 +511,7 @@ function Voices({ s }: { s: Life }) {
         .map((l, i) => (
           <div key={i} className="rbNote">
             <small>
-              第 {l.turn + 1} 幕 · {l.choice}
+              第 {numberOf(s, l)} 幕 · {l.choice}
             </small>
             <p>{l.reaction}</p>
           </div>
@@ -559,7 +594,7 @@ function Journal({ s }: { s: Life }) {
         [...s.log].reverse().map((line, i) => (
           <div className="rbNote" key={i}>
             <b>
-              {line.turn + 1}　{line.title} · {line.choice}
+              {numberOf(s, line)}　{line.title} · {line.choice}
             </b>
             <p>{line.result}</p>
             {line.reaction && <p className="rbQuote">{line.reaction}</p>}
@@ -615,9 +650,10 @@ function Conclusion({ s }: { s: Life }) {
             {s.flags.includes('spent') ? '前世的掩护，替你挡下了这一世的追兵。' : ''}
           </>
         )}
+        {s.arc?.post?.job && '球员篇「' + s.arc.post.ending + '」。'}
         {s.tour &&
           '共 ' +
-            s.turn +
+            s.seen.length +
             ' 幕，换队 ' +
             s.tour.transfers +
             ' 次，使用补投 ' +
@@ -648,7 +684,7 @@ function After({ s, close }: { s: Life; close: () => void }) {
       {cue(s) === 'fusion' && <div className="rbBanner">✦ 技能融合</div>}
       <Highlight s={s} />
       <div className="rbPrint">
-        第 {line.turn + 1} 幕　/　{line.title}
+        第 {numberOf(s, line)} 幕　/　{line.title}
       </div>
       <h2>{line.choice}</h2>
       <p>{line.result}</p>
@@ -666,7 +702,9 @@ function After({ s, close }: { s: Life; close: () => void }) {
             待续 · {t}
           </div>
         ))}
-      {line.finish && s.turn % 12 === 0 && !s.ending && <Bulletin era={s.era} season={year(s)} />}
+      {line.finish && s.turn % 12 === 0 && !s.ending && !s.arc?.post && (
+        <Bulletin era={s.era} season={year(s)} />
+      )}
       <button className="rbMain" autoFocus onClick={close}>
         {s.ending
           ? '查看这一生'
@@ -705,25 +743,43 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
           {Number(eras[s.era][1]) + year(s)}　/　{eras[s.era][0]}时代
         </span>
         <span>
-          {s.tour
-            ? '第 ' + (year(s) + 1) + ' 季 · ' + summary(s)
-            : '第 ' + (s.turn + 1) + ' / ' + length + ' 幕'}
+          {s.arc?.post
+            ? '退役后 · ' + (s.arc.post.job ?? '新邀请')
+            : s.tour
+              ? '第 ' + (year(s) + 1) + ' 季 · ' + summary(s)
+              : '第 ' + (s.turn + 1) + ' / ' + length + ' 幕'}
         </span>
       </div>
       <div className="rbTrack">
         <i
           style={{
-            width: (s.tour ? (100 * ((s.turn % 12) + 1)) / 12 : (100 * s.turn) / length) + '%',
+            width:
+              (s.arc?.post
+                ? 100
+                : s.tour
+                  ? (100 * ((s.turn % 12) + 1)) / 12
+                  : (100 * s.turn) / length) + '%',
           }}
         />
       </div>
       <LeagueBar s={s} open={() => show('league')} />
       <article
-        key={'card-' + s.turn}
+        key={'card-' + s.seen.length}
         className={
           'rbCard' +
           (major(s) ? ' rbImportant' : '') +
-          (['interrupt', 'pact', 'turnstile7', 'hearing7'].includes(s.card.id) ? ' rbFlash' : '')
+          ([
+            'interrupt',
+            'pact',
+            'turnstile7',
+            'hearing7',
+            'portal8',
+            'maskResult8',
+            'receipt8',
+            'shares8',
+          ].includes(s.card.id)
+            ? ' rbFlash'
+            : '')
         }
         style={{ transform: 'translateX(' + delta + 'px) rotate(' + delta / 18 + 'deg)' }}
         onPointerDown={(e) => {
@@ -762,7 +818,14 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
               : major(s)
                 ? '命运转折'
                 : '第 ' + (year(s) + 1) + ' 季'}
-            　/　{s.story ? transition(s) : ['新秀', '磨合', '突破', '巅峰', '终章'][year(s)]}
+            　/　
+            {s.arc?.post
+              ? '第二人生'
+              : s.arc && s.turn - (s.arc.slots.at(-1) ?? s.turn) > 1
+                ? '日常快进 · 第 ' + (s.seen.length + 1) + ' 幕'
+                : s.story
+                  ? transition(s)
+                  : ['新秀', '磨合', '突破', '巅峰', '终章'][year(s)]}
           </div>
           {s.card.id === 'game' && (
             <button
@@ -776,7 +839,7 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
           )}
           {nbaLife(s) && (
             <div className="rbHeadline">
-              {s.team}　/　
+              {s.arc?.post?.job === '球队老板' ? s.arc.post.target : s.team}　/　
               {s.tour ||
               s.card.pitch ||
               s.card.settle ||
@@ -809,6 +872,15 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
           </button>
         ))}
       </div>
+      {s.arc &&
+        (['mentor', 'relay', 'dash', 'decoy', 'rescue', 'favor'] as const).map((k) => {
+          const move = choices(s, k)
+          return move ? (
+            <button key={k} className="rbSecret" disabled={!!blocked(s, k)} onClick={() => act(k)}>
+              ✦ {move.choice[0]}
+            </button>
+          ) : null
+        })}
       {(['power', 'copy', 'tandem'] as const).map((key) => {
         const move = power(s, key)
         return move ? (
@@ -858,7 +930,8 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
             {extra.cost ? ' · ✦' + extra.cost : ''}
           </button>
         )}
-        {personal(s) ||
+        {newScene(s) ||
+        personal(s) ||
         s.card.settle ||
         s.card.id === 'nbaStar' ||
         forkCard(s) ||
@@ -905,7 +978,9 @@ function FreeAction({ s, act }: { s: Life; act: (a: Action) => void }) {
       <p>
         本地规则判定 · 未连接大模型。
         {!blocked(s, 'hangup')
-          ? '输入「正式退役」确认，本世立即结束。返回可继续选队。'
+          ? s.arc
+            ? '输入「正式退役」确认，之后可封存或开启第二人生。'
+            : '输入「正式退役」确认，本世立即结束。返回可继续选队。'
           : s.card.pitch
             ? '本幕可输入「' +
               interventions
@@ -923,7 +998,9 @@ function FreeAction({ s, act }: { s: Life; act: (a: Action) => void }) {
                 .join('」「') +
               '」。'
             : s.card.id === 'game'
-              ? '可以试着指挥五外，消耗 1 点命运。'
+              ? s.arc
+                ? '可输入五外、传承、接力、起跑、补投或暗号，须有对应能力。'
+                : '可以试着指挥五外，消耗 1 点命运。'
               : '试试约宿敌训练、请吉祥物试训、投资球馆、提议五外、假退役或休整。'}
       </p>
       {s.tour && !blocked(s, 'visit') && (
@@ -1008,7 +1085,9 @@ export function Rebirth() {
       next.ending ||
       (auto === 1 && major(next)) ||
       (auto === 2 &&
-        (personal(next) ||
+        (newScene(next) ||
+          (next.arc && next.card.id === 'game' && next.turn % 12 >= 7) ||
+          personal(next) ||
           next.card.id === 'contract' ||
           next.card.id === 'nbaStar' ||
           next.card.pitch?.id === 'meteor' ||
@@ -1080,7 +1159,7 @@ export function Rebirth() {
     view(null)
   }
   const start = (settings: Start) => {
-    save(birth({ ...settings, edition: 7, story: 3, ...(relic ? { relic } : {}) }))
+    save(birth({ ...settings, edition: 8, story: 3, ...(relic ? { relic } : {}) }))
     show('bind')
     window.scrollTo(0, 0)
   }
@@ -1172,7 +1251,7 @@ export function Rebirth() {
               </button>
               <button onClick={() => show('system')}>
                 <Flame size={15} />
-                系统 · {s.tickets} 券
+                {s.arc?.post ? '生涯资产' : '系统 · ' + s.tickets + ' 券'}
               </button>
             </div>
             {msg && (
@@ -1181,7 +1260,7 @@ export function Rebirth() {
               </button>
             )}
             <Hand
-              key={s.turn}
+              key={s.seen.length}
               s={s}
               act={(a) => {
                 setAuto(0)
@@ -1189,7 +1268,7 @@ export function Rebirth() {
               }}
               show={show}
             />
-            {s.start.previous && (
+            {s.start.previous && !s.arc?.post && (
               <label className="rbReplay">
                 <input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} />
                 {skip && familiar(s) ? '自动选择中 · 取消勾选可停止' : '自动处理上世见过的日常'}
@@ -1197,14 +1276,28 @@ export function Rebirth() {
               </label>
             )}
             <div className="rbSpeed">
-              {auto ? (
+              {s.arc?.post ? (
+                <small>退役后的选择由你决定</small>
+              ) : auto ? (
                 <button onClick={() => setAuto(0)}>
                   <Pause size={14} />
                   暂停推进
                 </button>
               ) : (
                 <>
-                  <button onClick={() => setAuto(1)} disabled={major(s)}>
+                  <button
+                    onClick={() => {
+                      if (!s.arc) {
+                        setAuto(1)
+                        return
+                      }
+                      let next = s
+                      while (!next.ending && !major(next)) next = step(next, autoChoice(next))
+                      save(next)
+                      notify('已代选 ' + (next.seen.length - s.seen.length) + ' 幕日常，详情见回顾')
+                    }}
+                    disabled={major(s)}
+                  >
                     <ChevronsRight size={16} />
                     只管关键
                   </button>
@@ -1230,13 +1323,23 @@ export function Rebirth() {
           {panel === 'guide' && (
             <>
               <p>
+                新档自动略过部分无事发生的日子。「只管关键」会代选日常，遇到关键决定即停。球星手记在比赛中提供新行动，↑
+                代表时机合适。退役后可直接封存或接起电话，再选职业。
+              </p>
+              <p>
+                人物照片为资料图，拍摄年份与虚构剧情时间可能不同。
+                <a href="./people8/CREDITS.txt" target="_blank" rel="noreferrer">
+                  摄影署名与许可
+                </a>
+              </p>
+              <p>
                 选择 1964、1986 或 2016 进入 NBA
                 背景。年份按赛季结束年计算。点每幕上方的「联盟局势」切换五年史实，和自己打出的结果对照。在剧情中可以调查、观望、攒人情或谈判。新档的技能抽取含初始能力共五栏，剧情教学和融合仍可额外获得能力。新的轮回会根据上一世的经历调整开场和日常事件。球队和球星用真实名称，互动、转会邀请与赛果均为游戏虚构。关键选择后先看结果，点击继续或按
                 Esc
                 翻篇。在人生记录里翻看生涯相册，点选赛季可以跳到那一年的第一张画面。人物关系保留回声，人生记录里可查尚未完结的线索。需要当面答复的剧情只能选择卡上行动。
               </p>
               <p>
-                新档每季 12 幕，生涯最多 8 季。常规赛缩编为揭幕战和 9 场模拟，至少 4
+                新档每季幕数随遭遇变化，生涯最多 8 季。常规赛缩编为揭幕战和 9 场模拟，至少 4
                 胜才有门票战。门票战、分区决赛、总决赛依次淘汰，输球直接进入休赛期。受伤休战时由队友代打常规赛。合同、年龄和健康决定能否续打，第六季起按第五季班底架空续写。旧档仍按原赛制重放。
               </p>
               <p>

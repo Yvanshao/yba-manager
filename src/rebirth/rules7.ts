@@ -152,7 +152,12 @@ export function bulletin(s: Life): Card | undefined {
   if (
     home(s) &&
     !t.season.exit &&
-    !s.seen.slice(seasonNo(s) * 12).some((id) => ['unit7', 'captain7'].includes(id)) &&
+    (!s.arc ||
+      roll(s.start.seed, seasonNo(s), 2987) < 0.75 ||
+      home(s)?.players.some((n) => n === '蒂姆·邓肯' || n === '凯文·杜兰特')) &&
+    (s.arc
+      ? s.arc.seasonDrill !== seasonNo(s)
+      : !s.seen.slice(seasonNo(s) * 12).some((id) => ['unit7', 'captain7'].includes(id))) &&
     ((d === 1 && roll(s.start.seed, s.turn, 1661) < 0.54) || d === 2 || d === 5)
   )
     return tactics(s)

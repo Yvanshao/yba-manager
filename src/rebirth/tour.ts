@@ -48,7 +48,8 @@ export const newTour = (): Tour => ({
   trustWins: 0,
   bets: 0,
 })
-export const seasonNo = (s: Life) => Math.floor(Math.max(0, s.turn - Number(!!s.ending)) / 12)
+export const seasonNo = (s: Life) =>
+  Math.floor(Math.max(0, s.turn - Number(!!s.ending || !!s.arc?.post)) / 12)
 export function home(s: Life) {
   if (!s.tour || s.era === 3) return
   return clubProfile(s.era, clubs[s.era].indexOf(s.team), seasonNo(s))
@@ -216,12 +217,18 @@ export function summer(s: Life): Card {
         injured ? '康复后再战' : cut ? '接受试训' : '争取续约',
         { health: injured ? 28 : 8, role: -3, training: 1 },
         (cut ? '换队从替补起步。' : '你把球鞋重新系紧，等待体检和名单确认。') +
-          (injured ? '下季揭幕战只能在场边看。' : ''),
+          (injured
+            ? s.arc
+              ? '如果通过复检，下季揭幕战只能在场边看。'
+              : '下季揭幕战只能在场边看。'
+            : ''),
       ],
       right: [
-        '退役当' + seat,
+        s.arc ? '挂靴 · ' + seat + '邀约' : '退役当' + seat,
         { mind: 6 },
-        '你把最后的比赛用球交给下一位新人。下份工作是' + seat + '。',
+        s.arc
+          ? '你把比赛用球交给下一位新人。林鹿准备了两份工作提案。'
+          : '你把最后的比赛用球交给下一位新人。下份工作是' + seat + '。',
       ],
     }
   }
@@ -256,7 +263,7 @@ export function summerMove(s: Life, a: Action, notes: string[]) {
   if (id === 'choice7' || id === 'waive7') {
     if (a === 'right') {
       t.job = job(s)
-      t.end = '主动退役，转任' + t.job
+      t.end = s.arc ? '主动挂靴，收到' + t.job + '邀约' : '主动退役，转任' + t.job
     } else {
       if (s.v.health - (s.card.left[1].health ?? 0) < 25) {
         t.rehab = true

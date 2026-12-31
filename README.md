@@ -1,4 +1,4 @@
-# YBA：无限重生 · V0.4 Alpha 7
+# YBA：无限重生 · V0.4 Alpha 8
 
 **[在线试玩](https://yvanshao.github.io/yba-manager/)**　[第一轮正式迭代记录](docs/ITERATION-01.md)　[第二轮与史实来源](docs/ITERATION-02.md)
 
@@ -8,9 +8,13 @@
 
 盲盒开局或自选年代、身份与系统。左右滑卡、点选或按方向键，积累技能券，在关键时刻用能力或人脉干预。自由行动由本地规则解析，不调用外部大模型。
 
+**Vol.08 · 终场哨响后，电话还在响**　跟库里绕掩护，把约基奇的盲传带去下一支队。投不进也可能有人付钱，前提是你能应付联盟听证。挂靴以后，旧队友、旧球馆和手里的股权还会影响下一份工作。
+
+[512 世对照、复盘及测试口径](docs/ITERATION-08.md)　[人物摄影来源与许可](public/people8/CREDITS.txt)
+
 **Vol.07 · 世界规则与人生分岔**　先看本队主帅、核心和打法，再决定自己争首发还是替队友挡人。输掉门票就进入休赛期。可以和球队一起熬到最后，也可以换队、养伤、暂别或退役。遇到按打铁次数付费的赞助商，想想谁会盯着你的下一投。
 
-[本轮决策、同种子对照和三份人生](docs/ITERATION-07.md)　[球队资料与虚构范围](docs/CLUBS-07.md)
+[Vol.07 决策、同种子对照和三份人生](docs/ITERATION-07.md)　[球队资料与虚构范围](docs/CLUBS-07.md)
 
 **Vol.06 · 谁在改写赛季**　新档从不同的处境出发，承诺会回到球场，比赛结果又会改变下一次会面。留意卡片下方的调查、谈判和观望。你可能拿自己的轮换时间换一名未来球星，也可能碰上来讨时间债的计时员。旧档继续用原版规则，开启下一世后生效。
 
@@ -30,7 +34,7 @@
 
 「史实回顾」按真实赛季整理。NBA 球队和球星使用文字名称，玩家互动、邀请和比赛为虚构。旧人生保留原球队与此前选择。本地试玩和公开网址分开存档。
 
-新一世每季 12 幕，生涯最久 8 季。十场缩编常规赛赢满四场，再连过门票战和分区决赛才能争冠。Vol.06 及以前的档案仍按各自旧规则完成。进度自动保存在当前浏览器，支持一次进行中的人生与最近 20 份往世档案。旧生涯在右上角「经典模式」中读取。详见[设计与迭代记录](docs/REBIRTH.md)。
+新一世自动略过部分平淡日子，球员生涯最久 8 季。退役后可封存，或再玩三幕职业尾声。十场缩编常规赛赢满四场，再连过门票战和分区决赛才能争冠。Vol.07 及以前的档案仍按各自旧规则完成。进度自动保存在当前浏览器，支持一次进行中的人生与最近 20 份往世档案。旧生涯在右上角「经典模式」中读取。详见[设计与迭代记录](docs/REBIRTH.md)。
 
 <img src="docs/images/rebirth-crown.png" width="300" alt="第二冠的结算与前世掩护">
 
@@ -81,7 +85,7 @@ npm ci --ignore-scripts
 npm run dev
 ```
 
-打开终端显示的本机网址。运行 `npm test` 检查引擎与赛季逻辑，`npm run build` 进行 TypeScript 检查和静态构建，`npm run preview` 预览构建产物。
+打开终端显示的本机网址。运行 `npm run lives` 可复跑 Vol.07 与 Vol.08 配对模拟。运行 `npm test` 检查引擎与赛季逻辑，`npm run build` 进行 TypeScript 检查和静态构建，`npm run preview` 预览构建产物。
 
 两季的 30 支球队都有独立的原创像素队徽。NBA 球员档案默认显示球衣号码。本机可把有权使用的静态照片放在项目根目录的 `portraits.local/` 下，用名单英文原名或游戏内中文姓名命名，例如 `LeBron James.jpg` 或 `勒布朗·詹姆斯.png`。支持 JPG、JPEG、PNG、WebP。添加后重启 `npm run dev`，在「培养签约」中查看。该目录由 Git 忽略，不进入存档和发布构建。请仅在本机启动开发服务，不要把开发端口对外开放。
 
@@ -93,10 +97,12 @@ npm run dev
 
 ## 许可与素材
 
+无限重生使用的[人物资料照](public/people8/CREDITS.txt)来自 Wikimedia Commons。各图单独适用 CC BY-SA 2.0、CC BY-SA 3.0 或 CC0，展示年份为拍摄年份。真实姓名仅用于篮球背景，人物互动、比赛和商机均为架空剧情。摄影许可不代表 NBA、球队或球员为本游戏背书。
+
 情境照片单独适用 [Unsplash License](https://unsplash.com/license)，不含在 MIT 授权中。原创程序、程序绘制的队徽及球场、虚构联盟数据和文档按 [MIT](LICENSE) 开源。项目提供的 YBA Manager 品牌图片 `YBA-Manager-Logo.png` 单独保留权利，未包含在上述授权中。React、Lucide 图标和 Barlow Condensed 字体等第三方素材沿用各自许可，见[许可声明](public/THIRD_PARTY_NOTICES.txt)。
 
-[现实赛季数据包与译名](src/packs/README.md) 按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 单独发布。原资料来自 English Wikipedia contributors，已筛选、规范化、转译。2026-12-29 整理的快照不实时同步。没有官方授权或背书，不含官方队标、商业游戏评分及真人照片。
+[现实赛季数据包与译名](src/packs/README.md) 按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 单独发布。原资料来自 English Wikipedia contributors，已筛选、规范化、转译。2026-12-29 整理的快照不实时同步。该名单数据包不含官方队标、商业游戏评分及真人照片。
 
 ## 路线
 
-下一步优先改进犯规和罚球、轮换负荷、合同和训练平衡，继续检验不同初始阵容的跨季表现。见[完整路线图](docs/ROADMAP.md)。
+下一步优先验证二次重生的惊喜感、转队后的师徒关系和退役路线分布。见[完整路线图](docs/ROADMAP.md)。

@@ -1,0 +1,78 @@
+.rbPerson {
+  position: absolute;
+  inset: 0;
+  background: #121922;
+}
+.rbPerson img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.rbPerson span {
+  position: absolute;
+  right: 8px;
+  top: 9px;
+  background: #101217e6;
+  color: #fff;
+  font-size: 11px;
+  padding: 4px 7px;
+  border-right: 3px solid var(--mint);
+}
+.rbPass8 {
+  position: absolute;
+  left: 11%;
+  top: 12%;
+  width: 65%;
+  padding: 4% 5%;
+  transform: rotate(-4deg);
+  color: #131f24;
+  background: #ffecca;
+  border-left: 8px solid var(--flare);
+  box-shadow: 6px 7px #091719bb;
+  display: grid;
+  gap: 3px;
+  font-size: 13px;
+}
+.rbPass8 strong {
+  font-size: clamp(19px, 4vw, 30px);
+  line-height: 1.2;
+}
+.rbPhoto .rbPass8 small {
+  color: #78432b;
+  letter-spacing: 2px;
+  font-weight: 900;
+}
+.rbPass8 b {
+  border-top: 1px dashed;
+  padding-top: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rbPass8 > * {
+  min-width: 0;
+}
+.rbPerson picture {
+  display: contents;
+}
+.rbPerson:has(~ .rbClock) span {
+  top: auto;
+  right: auto;
+  bottom: 10px;
+  left: 8px;
+}
+.rbArchive {
+  background: repeating-linear-gradient(125deg, #152128 0 8px, #19272d 8px 9px);
+}
+.rbArchive img {
+  object-fit: contain;
+  width: 60%;
+  margin-left: 5%;
+}
+@media (max-width: 540px) {
+  .rbPerson:has(~ .rbClock) span {
+    bottom: 44px;
+    font-size: 10px;
+  }
+}

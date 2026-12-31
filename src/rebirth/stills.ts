@@ -70,7 +70,7 @@ export function moment(s: Life, index: number): Plate | undefined {
     return f.hit ? 'swish' : 'miss'
   }
   if (act !== 'left' && act !== 'right' && act !== 'special') return
-  const scene = s.seen[line.turn]
+  const scene = s.seen[(line.chapter??line.turn+1)-1]
   if (scene === 'start') return act === 'right' ? 'ticket' : act === 'left' ? 'duel' : 'tunnel'
   if (scene === 'heir') return s.start.relic
   if (

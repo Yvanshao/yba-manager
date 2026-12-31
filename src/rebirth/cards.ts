@@ -32,6 +32,7 @@ export type Effect = Partial<
 >
 export type Choice = [string, Effect, string]
 export type Card = {
+  star8?: string
   pitch?: Pitch
   settle?: { lead: Lead; ok: boolean; other?: Move }
   id: string

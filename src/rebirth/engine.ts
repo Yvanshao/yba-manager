@@ -1,3 +1,6 @@
+import { type Arc, freshArc, arcAction, arcStep, arcBonus, twist, newScene } from './arc8.ts'
+import { mentorCard, mentorReturn, mentorMove, mentorStep, mentorBonus } from './mentors8.ts'
+import { retire, secondStep } from './second8.ts'
 import {
   type Tour,
   newTour,
@@ -107,7 +110,7 @@ const counters = ['training', 'party', 'study', 'teamplay', 'rebellion'] as cons
 type NPC = (typeof people)[number]
 type Values = Required<Effect>
 export type Start = {
-  edition?: 6 | 7
+  edition?: 6 | 7 | 8
   story?: 2 | 3
   nba?: number
   previous?: string[]
@@ -119,6 +122,12 @@ export type Start = {
   system: number
 }
 export type Action =
+  | 'relay'
+  | 'mentor'
+  | 'favor'
+  | 'rescue'
+  | 'decoy'
+  | 'dash'
   | 'visit'
   | 'power'
   | 'hangup'
@@ -154,6 +163,7 @@ export type Finish = {
   meeting?: { name: string; team: string; ally: boolean; style?: 'long' | 'dish' }
 }
 type Note = {
+  chapter?: number
   finish?: Finish
   reaction?: string
   turn: number
@@ -163,6 +173,7 @@ type Note = {
   changes: string[]
 }
 export type Life = {
+  arc?: Arc
   tour?: Tour
   plot?: Plot
   story?: Story
@@ -215,6 +226,7 @@ export function year(s: Life) {
   return Math.floor(Math.min(s.turn, length - 1) / 12)
 }
 export function status(s: Life) {
+  if (s.arc?.post) return s.arc.post.job ?? '已挂靴'
   return s.v.role >= 78 ? '球队核心' : s.v.role >= 55 ? '首发' : s.v.role >= 30 ? '轮换' : '替补'
 }
 const initial: Card = {
@@ -268,7 +280,8 @@ export function birth(start: Start): Life {
       ][origin] + '路野把球扔给你，让你当场证明自己。身后的猫头吉祥物却喊出了你上一世的名字。',
   }
   const life: Life = {
-    ...(start.edition === 7 ? { tour: newTour() } : {}),
+    ...(start.edition === 8 ? { arc: freshArc() } : {}),
+    ...(start.edition === 7 || start.edition === 8 ? { tour: newTour() } : {}),
     ...(start.edition ? { plot: emptyPlot() } : {}),
     ...(start.story ? { story: debut() } : {}),
     start,
@@ -542,6 +555,7 @@ function match(s: Life): Card {
     gameContext(s)
   return {
     id: 'game',
+    ...(s.arc && home(s)?.players.includes(teammate) ? { star8: teammate } : {}),
     face: 'game',
     title: s.tour
       ? (s.turn % 12 === 3
@@ -575,6 +589,11 @@ function match(s: Life): Card {
                 ? '季后赛门票'
                 : '揭幕战',
     text:
+      (s.arc?.grudge && s.turn % 12 === 3 && s.seen.includes('reunion8')
+        ? flag(s, 'revengePass')
+          ? '旧主重逢 · 分球取胜。'
+          : '旧主重逢 · 亲自得分取胜。'
+        : '') +
       (s.tour?.wager === 'lead'
         ? '主攻赌约，自己得分还得赢。'
         : s.tour?.wager === 'relay'
@@ -678,7 +697,26 @@ function deal(s: Life): Card {
     }
   if (s.tour && !s.story?.suspended) {
     const card = bulletin(s)
-    if (card) return card
+    if (card) {
+      if (s.arc && ['unit7', 'captain7'].includes(card.id)) {
+        // A booked meeting always checks the available teachers. Otherwise some rookies
+        // must earn access first. Short veteran windows must not be missed.
+        const lesson = mentorCard(s)
+        if (
+          lesson &&
+          (s.tour.booked ||
+            year(s) > 0 ||
+            ['mentorDuncan', 'mentorDurant'].includes(lesson.id) ||
+            dice(s.start.seed, 0, 2999) < 0.53)
+        )
+          return lesson
+      }
+      return card
+    }
+    if (s.arc) {
+      const extra = mentorReturn(s) ?? twist(s)
+      if (extra) return extra
+    }
   }
   if (s.plot && !s.story?.suspended) {
     const resolve = due(s)
@@ -771,6 +809,20 @@ function deal(s: Life): Card {
         flip(s, 8),
       )!
     : pick(options, flip(s, 8))
+  if (s.arc && home(s) && ['chalk', 'train', 'fold', 'map'].includes(drawn.id)) {
+    const coach = home(s)!.coach
+    const local = (c: Choice): Choice => [
+      c[0].replaceAll('梁策', coach),
+      c[1],
+      c[2].replaceAll('梁策', coach),
+    ]
+    return {
+      ...drawn,
+      text: drawn.text.replaceAll('梁策', coach),
+      left: local(drawn.left),
+      right: local(drawn.right),
+    }
+  }
   if (s.story && (flag(s, 'motion') || flag(s, 'mentor'))) {
     const update = (option: Choice): Choice => [
       option[0].replaceAll('梁策', '新教练'),
@@ -798,6 +850,7 @@ const option = (text: string, e: Effect, result: string, cost = 0): Option => ({
   cost,
 })
 export function special(s: Life): Option | undefined {
+  if (newScene(s)) return
   const { v, card, skills } = s
   if (s.tour && card.id === 'market7') return { choice: benchOffer }
   if (personal(s)) return
@@ -864,6 +917,13 @@ export function special(s: Life): Option | undefined {
 }
 // Only known intents reach the rules engine. Input is never executed or saved.
 export function interpret(text: string): Action | undefined {
+  if (/作弊|无限|修改|属性|数值|拉满|直接夺冠|\d/.test(text)) return
+  if (/传承|绝招|手记/.test(text)) return 'mentor'
+  if (/接力|回头传/.test(text)) return 'relay'
+  if (/起跑|百米/.test(text)) return 'dash'
+  if (/暗号|反切/.test(text)) return 'decoy'
+  if (/补投|失手回收/.test(text)) return 'rescue'
+  if (/兑现人情/.test(text)) return 'favor'
   if (/正式退役|挂靴|结束生涯/.test(text)) return 'hangup'
   if (/约球星|找球星|队内合练|拜师|找队友/.test(text)) return 'visit'
   if (/查证|调查|寻找证据|研究线索/.test(text)) return 'inspect'
@@ -871,7 +931,6 @@ export function interpret(text: string): Action | undefined {
   if (/观望|等等|不干预|不表态/.test(text)) return 'wait'
   if (/找熟人|人脉|搭桥|托人/.test(text)) return 'contact'
   if (/拒绝系统|关闭系统/.test(text)) return 'resist'
-  if (/作弊|无限|修改|属性|数值|拉满|直接夺冠|\d/.test(text)) return
   if (/吉祥物|大橘|猫头/.test(text) && /试训|入队|签|训练/.test(text)) return 'audition'
   if (/路野|宿敌/.test(text) && /训练|练球|加练|一起/.test(text)) return 'invite'
   if (/五外|战术|空间|跑位/.test(text)) return 'tactic'
@@ -932,11 +991,17 @@ function initiative(s: Life, act: Action): Option | undefined {
     )
 }
 export function choices(s: Life, act: Action): Option | undefined {
+  if (s.arc) {
+    if (act === 'mentor') return mentorMove(s)
+    const extra = arcAction(s, act)
+    if (extra) return extra
+    if (newScene(s)) return act === 'left' || act === 'right' ? { choice: s.card[act] } : undefined
+  }
   if (s.tour) {
     if (act === 'power' || act === 'copy' || act === 'tandem') return power(s, act)
     if (act === 'hangup' && s.card.id === 'market7')
       return option(
-        '正式退役 · 立即结束本世',
+        s.arc ? '挂靴 · 选择下一段人生' : '正式退役 · 立即结束本世',
         {},
         '你在球员通道停了一会儿，把更衣柜钥匙还给了领队。',
       )
@@ -988,6 +1053,7 @@ export function choices(s: Life, act: Action): Option | undefined {
 }
 export function blocked(s: Life, act: Action) {
   if (s.ending) return '这一世已经结束'
+  if (act === 'draw' && s.arc?.post) return '退役后不再抽取球员技能'
   if (act === 'draw') return s.tickets < 1 ? '没有技能券' : ''
   if (debt(s) && s.card.id === 'game' && (act === 'left' || act === 'tactic')) return '突破已抵押'
   const o = choices(s, act)
@@ -1057,6 +1123,7 @@ function play(
   const meeting = gamePlan(s)
   if (meeting?.style === style) notes.push(meeting.name + ' · 赛前演练生效')
   const adjustment =
+    (s.arc ? mentorBonus(s, action, style, notes) + arcBonus(s, action, defense, notes) : 0) +
     teamBonus(s, action, style, notes) -
     ((matchupStar(s, final)?.strength ?? 3) - 3) * 0.018 +
     boost(s, style, down, notes) +
@@ -1095,9 +1162,15 @@ function play(
   if (final && s.plot && s.titles) notes.push('冠军被重点研究 · 防守再升级')
   const odds = Math.min(final && s.plot ? 0.85 : 0.95, Math.max(0.07, chance + adjustment))
   let hit = flip(s, 90) < odds
-  if (action === 'power' && s.tour?.rewind && !hit) {
+  if (((action === 'power' && s.tour?.rewind) || action === 'rescue') && !hit) {
     hit = flip(s, 1698) < Math.min(0.95, odds + 0.15)
-    notes.push(hit ? '借来的一秒 · 补投命中' : '补投也被封住')
+    notes.push(
+      hit
+        ? action === 'rescue'
+          ? '失手回收 · 补投命中'
+          : '借来的一秒 · 补投命中'
+        : '补投也被封住',
+    )
   }
   const a = score + (hit ? points : 0),
     b = score + down
@@ -1196,6 +1269,7 @@ export function step(old: Life, act: Action): Life {
   if (error) throw Error(error)
   const s: Life = {
     ...old,
+    ...(old.arc ? { arc: structuredClone(old.arc) } : {}),
     ...(old.tour
       ? {
           tour: {
@@ -1228,6 +1302,7 @@ export function step(old: Life, act: Action): Life {
     log: [...old.log],
   }
   const notes: string[] = []
+  if (s.arc?.post) return secondStep(s, act)
   if (act === 'draw') {
     const pool = [0, 1, 2, 3, 4, 5, 6, 7].filter((n) => !s.skills.includes(n))
     s.tickets--
@@ -1243,6 +1318,7 @@ export function step(old: Life, act: Action): Life {
     s.log.push({
       ...(reply ? { reaction: reply } : {}),
       turn: s.turn,
+      ...(s.arc ? { chapter: s.seen.length + 1 } : {}),
       title: '技能抽取',
       choice: '技能券 −1',
       result: notes.join(' · '),
@@ -1259,12 +1335,23 @@ export function step(old: Life, act: Action): Life {
     // must not create a phantom season or change that game's turn index.
     s.tour.end = '总决赛后主动挂靴'
     s.tour.season = s.tour.history.at(-1)!
-    s.log.push({ turn: s.turn - 1, title: s.card.title, choice: choice[0], result, changes: [] })
+    if (s.arc) {
+      s.arc.slots.push(s.turn)
+      s.seen.push(id)
+    }
+    s.log.push({
+      ...(s.arc ? { chapter: s.seen.length } : {}),
+      turn: s.turn - 1,
+      title: s.card.title,
+      choice: choice[0],
+      result,
+      changes: [],
+    })
     s.story!.pending = []
     s.story!.suspended = undefined
     s.plot!.active = []
     if (s.plot!.prospect === 'pending') s.plot!.prospect = undefined
-    s.ending = finish7(s)
+    retire(s, finish7(s))
     return s
   }
   if (cost) {
@@ -1327,7 +1414,7 @@ export function step(old: Life, act: Action): Life {
         (key === 'health' && diff < 0 && s.skills.includes(3) ? Math.ceil(diff * 0.5) : diff),
     )
     if (people.includes(key as NPC) && diff !== 0)
-      s.memory[key as NPC] = '第 ' + (s.turn + 1) + ' 幕 · ' + choice[0] + '。' + result
+      s.memory[key as NPC] = '第 ' + (s.seen.length + 1) + ' 幕 · ' + choice[0] + '。' + result
   }
   const v = s.v
   if (s.tour) {
@@ -1346,7 +1433,7 @@ export function step(old: Life, act: Action): Life {
       notes.push(summary(s))
     }
     if (act === 'hangup') s.tour.end = '主动挂靴'
-    else summerMove(s, act, notes)
+    else if (act !== 'favor') summerMove(s, act, notes)
   }
   if (id === 'phone' && path) v.role = act === 'left' ? 23 : 66
   if (id === 'game' && s.turn % 12 === 11) {
@@ -1383,7 +1470,20 @@ export function step(old: Life, act: Action): Life {
       '第 ' + (year(s) + 1) + ' 季 · ' + s.team + '击败' + game.finish.matchup.opponent + '夺冠',
     )
   if (s.story && act !== 'hangup')
-    direct(old, s, act === 'signature' && style === 'dish' ? 'special' : act, notes)
+    direct(
+      old,
+      s,
+      s.arc && game
+        ? style === 'dish'
+          ? 'special'
+          : style === 'drive'
+            ? 'left'
+            : act
+        : act === 'signature' && style === 'dish'
+          ? 'special'
+          : act,
+      notes,
+    )
   if (s.start.story === 3) {
     branch(s, old, act, notes)
     if (id === 'game' && s.turn % 12 !== 11 && s.v.health < old.v.health)
@@ -1392,6 +1492,11 @@ export function step(old: Life, act: Action): Life {
   }
   if (s.tour) {
     resolve7(s, old, act, game?.finish, notes)
+    if (s.arc) {
+      arcStep(s, old, act, game?.finish, notes)
+      mentorStep(s, old, act, game?.finish, notes)
+      s.arc.quiet = major(old) ? 0 : s.arc.quiet + 1
+    }
     if (s.turn % 12 === 11) seasonBreak(s, notes)
   }
   for (const key of Object.keys(labels) as (keyof typeof labels)[]) {
@@ -1402,7 +1507,7 @@ export function step(old: Life, act: Action): Life {
   for (const award of s.achievements)
     if (!old.achievements.includes(award)) notes.unshift('成就 · ' + award)
   const reply =
-    s.tour && (personal(old) || game || act === 'hangup')
+    s.tour && (personal(old) || newScene(old) || game || act === 'hangup')
       ? game && home(old)
         ? lockerReply(old, game.finish)
         : undefined
@@ -1414,6 +1519,7 @@ export function step(old: Life, act: Action): Life {
             : reaction(old, s, act === 'signature' && style === 'dish' ? 'special' : act)
           : undefined
   s.log.push({
+    ...(s.arc ? { chapter: s.seen.length + 1 } : {}),
     ...(game ? { finish: game.finish } : {}),
     ...(reply ? { reaction: reply } : {}),
     turn: s.turn,
@@ -1426,18 +1532,32 @@ export function step(old: Life, act: Action): Life {
   s.seen.push(id)
   if (s.tour) {
     if (s.tour.end) {
-      s.ending = finish7(s)
+      retire(s, finish7(s))
       if (s.plot!.active.length || s.story!.pending.length)
         s.log.at(-1)!.changes.push('生涯结束，未履行的约定随合同终止')
       s.plot!.active = []
       s.story!.pending = []
       s.story!.suspended = undefined
       if (s.plot!.prospect === 'pending') s.plot!.prospect = undefined
-    } else s.card = deal(s)
+    } else if (s.arc) advance8(s)
+    else s.card = deal(s)
   } else if (s.turn === length) {
     s.ending = routeEnding(s) || epilogue(s)
   } else s.card = deal(s)
   return s
+}
+
+// Only compress unplayed routine days. Never resolve a choice on behalf of the player.
+function advance8(s: Life) {
+  const x = s.arc!
+  for (;;) {
+    s.card = deal(s)
+    if (major(s) || s.turn % 12 === 11 || s.story?.suspended) return
+    const rate = s.tour!.season.exit ? 0.88 : year(s) >= 3 ? 0.76 : year(s) === 0 ? 0.23 : 0.52
+    if (flip(s, 2789) >= rate) return
+    x.quiet++
+    s.turn++
+  }
 }
 
 function epilogue(s: Life) {
@@ -1481,6 +1601,14 @@ export function autoChoice(s: Life, usePowers = true): Action {
   if (s.card.id === 'game') {
     const g = gameContext(s)
     if (usePowers && s.tour) {
+      if (s.arc) {
+        if (!blocked(s, 'relay') && g.defense === '包夹持球人') return 'relay'
+        if (s.arc.contract === 'feed') return !blocked(s, 'decoy') ? 'decoy' : 'special'
+        if (!blocked(s, 'mentor')) return 'mentor'
+        if (g.down <= 2 && !blocked(s, 'dash')) return 'dash'
+        if (!blocked(s, 'rescue')) return 'rescue'
+        if (g.open && !blocked(s, 'decoy')) return 'decoy'
+      }
       if (g.open && power(s, 'tandem')) return 'tandem'
       if (g.down >= 2 && power(s, 'power')) return 'power'
       if (power(s, 'copy') && (g.open || s.tour.bonus === 'long')) return 'copy'
@@ -1492,6 +1620,7 @@ export function autoChoice(s: Life, usePowers = true): Action {
         ? 'right'
         : 'left'
   }
+  if (s.arc && !blocked(s, 'favor')) return 'favor'
   return (
     (['left', 'right'] as const)
       .filter((a) => !blocked(s, a))
@@ -1508,6 +1637,7 @@ export function familiar(s: Life) {
 }
 export function major(s: Life) {
   return (
+    newScene(s) ||
     !!personal(s) ||
     !!s.card.pitch ||
     !!s.card.settle ||

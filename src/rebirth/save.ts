@@ -13,7 +13,7 @@ export function restore({ start, moves }: RecordLife) {
   if (
     !start ||
     (start.edition !== undefined &&
-      ((start.edition !== 6 && start.edition !== 7) ||
+      ((start.edition !== 6 && start.edition !== 7 && start.edition !== 8) ||
         start.story !== 3 ||
         (start.era !== 3 && start.nba === undefined))) ||
     (start.story !== undefined && start.story !== 2 && start.story !== 3) ||
@@ -31,14 +31,16 @@ export function restore({ start, moves }: RecordLife) {
     (start.previous !== undefined &&
       (start.story !== 3 ||
         !Array.isArray(start.previous) ||
-        (start.edition === 7
-          ? start.previous.length < 1 || start.previous.length > 96
-          : start.previous.length !== 60) ||
+        (start.edition === 8
+          ? start.previous.length < 1 || start.previous.length > 101
+          : start.edition === 7
+            ? start.previous.length < 1 || start.previous.length > 96
+            : start.previous.length !== 60) ||
         start.previous.some((x) => typeof x !== 'string' || !/^[a-zA-Z0-9]{1,32}$/.test(x)))) ||
     (start.nba !== undefined &&
       (start.story !== 3 || start.era === 3 || !valid(start.nba, clubs[start.era]?.length ?? 0))) ||
     !Array.isArray(moves) ||
-    moves.length > (start.edition === 7 ? 240 : 140)
+    moves.length > (start.edition === 7 || start.edition === 8 ? 240 : 140)
   )
     throw Error('无法识别重生记录')
   return moves.reduce((s: Life, a: Action) => {

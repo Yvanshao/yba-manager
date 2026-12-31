@@ -17,7 +17,7 @@ export default defineConfig(({ command }) => ({
         manualChunks(id) {
           if (/\/src\/rebirth\/(Art|Print)\.tsx$/.test(id)) return 'illustrations'
           if (
-            /\/src\/rebirth\/(cards|director|seasons|clubs7|tour|rules7|nba|routes|aftermath|draw|odds)\.ts$/.test(
+            /\/src\/rebirth\/(arc8|mentors8|time8|second8|cards|director|seasons|clubs7|tour|rules7|nba|routes|aftermath|draw|odds)\.ts$/.test(
               id,
             )
           )

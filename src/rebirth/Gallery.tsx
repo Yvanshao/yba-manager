@@ -1,3 +1,5 @@
+import { Portrait8 } from './Portrait8.tsx'
+import { numberOf } from './time8.ts'
 import { FieldPhoto, frame } from './FieldPhoto.tsx'
 import { ReadPlay } from './ReadPlay.tsx'
 import { useState } from 'react'
@@ -31,14 +33,18 @@ export function Scene({
     <div className="rbPhoto" data-side={direction}>
       {g && (diagram || (direction && (!assist || g.teammate !== '大橘'))) ? (
         <ReadPlay s={s} direction={direction} />
-      ) : shot && !(assist && g.teammate === '大橘') ? (
-        <FieldPhoto kind={shot} s={s} />
-      ) : plate ? (
-        <Picture s={s} plate={plate} />
       ) : assist && g.teammate === '大橘' ? (
         <Print plate="cat" s={s} />
       ) : (
-        <Art scene={s.card.face} era={s.era} />
+        <Portrait8 s={s}>
+          {shot ? (
+            <FieldPhoto kind={shot} s={s} />
+          ) : plate ? (
+            <Picture s={s} plate={plate} />
+          ) : (
+            <Art scene={s.card.face} era={s.era} />
+          )}
+        </Portrait8>
       )}
       {g && (
         <>
@@ -85,7 +91,8 @@ function Shot({ s, item }: { s: Life; item: ReturnType<typeof album>[number] }) 
     <div className="rbPhoto rbStill" key={line.turn}>
       <Picture plate={plate} s={s} />
       <div className="rbStamp">
-        {+eras[s.era][1] + Math.floor(line.turn / 12)}　/　{String(line.turn + 1).padStart(2, '0')}
+        {+eras[s.era][1] + Math.floor(line.turn / 12)}　/　
+        {String(numberOf(s, line)).padStart(2, '0')}
       </div>
       <div className="rbStrip">
         <b>{game ? outcome(game) : labels[plate]}</b>

@@ -1,3 +1,4 @@
+import { chapter } from './time8.ts'
 import { route } from './routes.ts'
 import { nbaLife, rivalTeam } from './nba.ts'
 import type { Action, Life } from './engine.ts'
@@ -30,10 +31,10 @@ export function threads(s: Life, from?: number) {
   const list =
     s.story?.pending
       .filter((t) => from === undefined || t.from === from)
-      .map((t) => '第 ' + (t.from + 1) + ' 幕 · ' + prompts[t.id]) ?? []
+      .map((t) => '第 ' + chapter(s,t.from) + ' 幕 · ' + prompts[t.id]) ?? []
   for (const t of s.plot?.active ?? [])
     if (from === undefined || t.from === from)
-      list.push('第 ' + (t.from + 1) + ' 幕 · ' + t.idea.title + ' · 赛后回访')
+      list.push('第 ' + chapter(s,t.from) + ' 幕 · ' + t.idea.title + ' · 赛后回访')
   if (s.tour && !s.ending) {
     if (s.tour.wager)
       list.push(
@@ -262,7 +263,7 @@ function scene(s: Life, id: Thread | 'interrupt'): Card {
         title: proof.used && proof.won ? '教练坐在第一排' : '输赢之外的半秒',
         text:
           '第 ' +
-          (proof.turn + 1) +
+          chapter(s,proof.turn) +
           ' 幕，' +
           (proof.used
             ? proof.won
@@ -665,11 +666,11 @@ export function prophecy(s: Life) {
 }
 export function transition(s: Life) {
   if (s.tour?.season.exit) return '休赛期 · ' + s.tour.season.exit
-  if (s.card.settle) return '接第 ' + (s.card.settle.lead.from + 1) + ' 幕'
+  if (s.card.settle) return '接第 ' + chapter(s,s.card.settle.lead.from) + ' 幕'
   if (s.card.id === 'interrupt') return '紧急插播'
   if (s.story?.returned === s.turn) return '回到被打断的现场'
   const source = s.story?.pending.find((t) => t.id === s.card.id)
-  if (source) return '接第 ' + (source.from + 1) + ' 幕'
+  if (source) return '接第 ' + chapter(s,source.from) + ' 幕'
   if (!s.turn) return '试训日'
   if (s.turn % 12 === 0) return '休赛期后'
   if (s.card.id === 'game') return '比赛日'

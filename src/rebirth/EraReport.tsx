@@ -71,7 +71,7 @@ export function Meetings({ s }: { s: Life }) {
   return (
     <div className="rbMatches">
       <h3>球星交集　/　虚构剧情</h3>
-      {s.turn % 12 <= 3 && !s.ending && !s.tour?.rehab && (
+      {s.turn % 12 <= 3 && !s.arc?.post && !s.ending && !s.tour?.rehab && (
         <div>
           本季揭幕战 · {next.ally ? '队友' : '对手'}　{next.team} · {next.name}
         </div>
