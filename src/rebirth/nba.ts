@@ -1,3 +1,5 @@
+import { firstUnit, home as unit, seasonNo } from './tour.ts'
+import { clubProfile } from './clubs7.ts'
 import { roll } from './draw.ts'
 import type { Life, Start, Finish } from './engine.ts'
 import type { Card } from './cards.ts'
@@ -16,6 +18,17 @@ export function east(era: number, index: number, year: number) {
   return index < (era === 1 ? 11 : 15)
 }
 export function rivalTeam(s: Life) {
+  if (s.tour) {
+    const names = clubs[s.era],
+      side = east(s.era, names.indexOf(s.team), seasonIndex(s))
+    const candidates = names.filter(
+      (team, i) => team !== s.team && east(s.era, i, seasonIndex(s)) === side,
+    )
+    const preferred = names[unit(s)!.rival]
+    return candidates.includes(preferred)
+      ? preferred
+      : candidates[(s.start.seed + seasonNo(s)) % candidates.length]
+  }
   const first = debutClub(s.start, s.era, '')
   const list = clubs[s.era]
   const candidates = list.filter(
@@ -69,12 +82,36 @@ export function offerCard(s: Life, card: Card): Card {
 export function guest(s: Life) {
   const list = clubs[s.era]
   const { stars } = edition(s)
+  const squad = unit(s)
+  if (squad)
+    return {
+      team: s.team,
+      name: firstUnit(s),
+      move: '演示了「' + squad.scheme + '」的起手式',
+      ally: true,
+    }
   const home = stars.find(([i]) => list[i] === s.team)
   const [index, name, move] = home ?? stars[(s.start.seed >>> (seasonIndex(s) * 3)) % stars.length]
   return { team: list[index], name, move, ally: !!home }
 }
 export function opponent(s: Life, final: boolean) {
   if (s.turn % 12 === 7) return rivalTeam(s)
+  if (s.tour && s.turn % 12 !== 3) {
+    const names = clubs[s.era],
+      side = east(s.era, names.indexOf(s.team), seasonIndex(s))
+    const dropped = s.log.find((l) => l.turn === s.turn - (s.turn % 12) + 7 && l.finish)?.finish
+      ?.matchup?.opponent
+    const options = names.filter(
+      (t, i) =>
+        t !== s.team && t !== dropped && (east(s.era, i, seasonIndex(s)) !== side) === final,
+    )
+    const finalists = edition(s)
+      .stars.map(([i]) => names[i])
+      .filter((t) => options.includes(t))
+    if (seasonNo(s) < 5 && finalists.length && roll(s.start.seed, s.turn, 805) < 0.55)
+      return finalists[0]
+    return options[Math.floor(roll(s.start.seed, s.turn, 806) * options.length)]
+  }
   const list = clubs[s.era]
   const { stars } = edition(s)
   const star = guest(s)
@@ -99,6 +136,13 @@ export function opponent(s: Life, final: boolean) {
     if (draw < 0.7) return alternatives[Math.floor((draw / 0.7) * alternatives.length)]
   }
   return historical
+}
+export function matchupStar(s: Life, final: boolean) {
+  if (!s.tour || !nbaLife(s)) return
+  const foe = opponent(s, final)
+  const p = clubProfile(s.era, clubs[s.era].indexOf(foe), seasonNo(s))
+  const name = p.players[0]
+  return { name, scheme: p.scheme, style: p.style, strength: p.strength }
 }
 export function starScene(s: Life): Card {
   const { name, team, move, ally } = guest(s)
@@ -176,7 +220,9 @@ export function starScene(s: Life): Card {
   }
 }
 export function gamePlan(s: Life) {
-  if (!nbaLife(s) || s.turn % 12 !== 3) return
+  if (!nbaLife(s)) return
+  if (s.tour) return { ...guest(s), style: undefined }
+  if (s.turn % 12 !== 3) return
   const event = s.seen.lastIndexOf('nbaStar')
   if (event < s.turn - 3) return { ...guest(s), style: undefined }
   const player = guest(s)
@@ -186,7 +232,7 @@ export function gamePlan(s: Life) {
 }
 export function scouting(s: Life) {
   const plan = gamePlan(s)
-  if (!plan) return ''
+  if (!plan || s.tour) return ''
   if (!plan.style) return plan.name + (plan.ally ? '示意你放手打。' : '走上前来领防。')
   return (
     plan.name +

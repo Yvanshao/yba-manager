@@ -132,18 +132,21 @@ export function Gallery({ s }: { s: Life }) {
         </p>
       </div>
       <div className="rbReel">
-        {Array.from({ length: 5 }, (_, year) => {
-          const ix = items.findIndex((it) => Math.floor(it.line.turn / 12) === year)
-          return ix < 0 ? null : (
-            <button
-              key={year}
-              onClick={() => set(ix)}
-              aria-pressed={Math.floor(current.line.turn / 12) === year}
-            >
-              第 {year + 1} 季
-            </button>
-          )
-        })}
+        {Array.from(
+          { length: s.tour ? Math.floor(Math.max(0, s.turn - 1) / 12) + 1 : 5 },
+          (_, year) => {
+            const ix = items.findIndex((it) => Math.floor(it.line.turn / 12) === year)
+            return ix < 0 ? null : (
+              <button
+                key={year}
+                onClick={() => set(ix)}
+                aria-pressed={Math.floor(current.line.turn / 12) === year}
+              >
+                第 {year + 1} 季
+              </button>
+            )
+          },
+        )}
       </div>
     </section>
   )

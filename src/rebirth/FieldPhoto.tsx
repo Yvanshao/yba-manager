@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Life } from './engine.ts'
+import { fixture, seasonNo } from './tour.ts'
 import { seasonIndex } from './nba.ts'
 import './frames.css'
 
@@ -27,7 +28,12 @@ function matchPhoto(era: number, turn: number): Photo {
 // Warm only the scheduled match, never guess which story a player will pick.
 export function useMatchPhoto(s: Life) {
   useEffect(() => {
-    if (s.era === 3 || s.turn % 4 !== 2 || (s.turn === 30 && s.flags.includes('leave'))) return
+    if (
+      s.era === 3 ||
+      (s.tour ? !fixture({ ...s, turn: s.turn + 1 }) || s.tour.rehab : s.turn % 4 !== 2) ||
+      (s.turn === 30 && s.flags.includes('leave'))
+    )
+      return
     const linkInfo = (
       navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }
     ).connection
@@ -75,6 +81,7 @@ export function frame(s: Life): keyof typeof scenes | 'signal' | undefined {
   const { id, face } = s.card
   if (
     [
+      'turnstile7',
       'askmeteor',
       'endmeteor',
       'askforge',
@@ -125,7 +132,7 @@ export function frame(s: Life): keyof typeof scenes | 'signal' | undefined {
     return alt ? 'ball1' : face === 'rival' ? 'court1' : 'locker2'
 }
 export function FieldPhoto({ s, kind }: { s: Life; kind: NonNullable<ReturnType<typeof frame>> }) {
-  const y = [1964, 1986, 2016, 2048][s.era] + seasonIndex(s)
+  const y = [1964, 1986, 2016, 2048][s.era] + (s.tour ? seasonNo(s) : seasonIndex(s))
   if (kind === 'signal')
     return (
       <div className="rbTimeSlip">

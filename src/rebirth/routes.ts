@@ -5,7 +5,7 @@ import type { Card } from './cards.ts'
 // Only the last life's event keys travel with a new save. Replays never consult
 // the mutable bookshelf. Alternate the opening, its consequences and the finale together.
 export function route(start: Start) {
-  if (start.edition === 6) return pathFor(start)
+  if (start.edition) return pathFor(start)
   const prior = start.previous?.[0]
   if (!prior || prior === 'shadow') return 'ticket'
   if (prior === 'radioDay') return 'shadow'

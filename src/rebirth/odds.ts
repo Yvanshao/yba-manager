@@ -1,5 +1,6 @@
 import type { Action, Life } from './engine.ts'
 import type { Card, Choice, Face } from './cards.ts'
+import { home } from './tour.ts'
 import { guest, seasonIndex } from './nba.ts'
 import { lottery, roll } from './draw.ts'
 
@@ -102,7 +103,7 @@ function pool(s: Life): Pitch[] {
   ) {
     list.push({ id, face, role, move, weight, title, actor, conflict, left, right, win, cost })
   }
-  const { coach, scheme } = playbook(s)
+  const { coach, scheme } = home(s) ?? playbook(s)
   const star = featured(s)
   const y = seasonIndex(s)
   const [guard, staff, sprinter] = partners[s.era]
@@ -375,7 +376,7 @@ export function pitch(s: Life, first = false): Card | undefined {
   const p = s.plot!
   if (
     !first &&
-    (s.turn > 49 ||
+    ((s.tour ? s.turn >= 89 || s.tour.season.phase === '休赛期' : s.turn > 49) ||
       s.turn - p.last < 3 ||
       p.active.length >= 2 ||
       (s.flags.includes('leave') && !s.flags.includes('back')))
@@ -477,6 +478,20 @@ export function pitch(s: Life, first = false): Card | undefined {
       },
       secondResult + '下一场' + moveText[opposing] + '更稳，赛后和' + idea.actor + '再碰面。',
     ],
+    ...(s.tour && idea.id === 'union'
+      ? {
+          left: [
+            '签按次代言',
+            { agent: 4 },
+            '签字费六万。以后亲自投丢拿十二万，联盟正在盯这份合约。',
+          ] as Choice,
+          right: [
+            '合办投篮营',
+            { cash: 5, teamplay: 1 },
+            '你把锅改成传球靶。从今往后，助攻得分就有门票收入。',
+          ] as Choice,
+        }
+      : {}),
     pitch: idea,
   }
 }
@@ -493,6 +508,12 @@ export function intervention(s: Life, a: Action): Choice | undefined {
         '真正关心的是' +
         moveText[idea.move] +
         '。下场试这一招，即使投丢也能拿到复盘材料。',
+    ]
+  if (s.tour && idea.id === 'union' && a === 'bargain')
+    return [
+      '谈保底',
+      { cash: 4, agent: 2 },
+      '十万保底到账，亲自投丢再收十二万。联盟要求披露这份合同。',
     ]
   if (a === 'bargain' && ['union', 'paper', 'ownerLab', 'bench', 'film', 'trial'].includes(idea.id))
     return [
@@ -524,6 +545,7 @@ export function intervention(s: Life, a: Action): Choice | undefined {
 export function due(s: Life): Card | undefined {
   const lead = s.plot!.active.find((l) => l.due <= s.turn)
   if (
+    !s.tour?.season.exit &&
     s.plot!.prospect === 'pending' &&
     seasonIndex(s) >= newcomers[s.era].year &&
     s.turn % 12 > 2 &&
@@ -676,6 +698,10 @@ export function due(s: Life): Card | undefined {
 export function change(s: Life, a: Action, notes: string[]) {
   const p = s.plot!
   const { pitch: x, settle } = s.card
+  if (s.tour && x?.id === 'union' && ['left', 'right', 'bargain'].includes(a)) {
+    p.last = s.turn
+    return
+  }
   if (x) {
     const move =
       a === 'right' ? (x.move === 'dish' ? 'long' : 'dish') : a === 'contact' ? 'dish' : x.move

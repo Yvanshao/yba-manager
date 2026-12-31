@@ -1002,3 +1002,32 @@
     font-size: 11px;
   }
 }
+.rbTeamBrief {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0 16px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--mint);
+  background: #12272d;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.rbTeamBrief small {
+  color: #d2dedf;
+  font-size: 12px;
+}
+.rbReel,
+.rbChronicle .rbYears {
+  flex-wrap: wrap;
+}
+.rbHand > .rbPrint {
+  gap: 8px;
+  letter-spacing: 1px;
+  flex-wrap: wrap;
+}
+.rbHand > .rbPrint span:last-child {
+  color: var(--mint);
+}
+.rb .rbSecret {
+  white-space: normal;
+}

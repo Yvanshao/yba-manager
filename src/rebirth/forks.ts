@@ -140,11 +140,13 @@ export function scene3(s: Life, roll: number): Card | undefined {
           ? '小徒弟把椅子往场边一挪，空出一道传球线。'
           : '路野调转了那张旧图。你一直在防一把空椅子。') +
         '队里送来一张临时球员证。' +
-        (s.seasonWins
-          ? '你们还可以争冠。'
-          : nbaLife(s)
-            ? '下一场是赛季收官战。'
-            : '下一场只能打保级战。') +
+        (s.tour
+          ? '本季已经出局。下季揭幕战才能复出。'
+          : s.seasonWins
+            ? '你们还可以争冠。'
+            : nbaLife(s)
+              ? '下一场是赛季收官战。'
+              : '下一场只能打保级战。') +
         '你要用什么身份回去？',
       left: [
         '穿回旧球衣',
@@ -207,7 +209,7 @@ export function scene3(s: Life, roll: number): Card | undefined {
     }
   }
   if (
-    (s.start.edition !== 6 || roll < 0.23) &&
+    (!s.start.edition || roll < 0.23) &&
     t >= 17 &&
     t <= 26 &&
     !done('craft') &&
@@ -245,6 +247,7 @@ export function scene3(s: Life, roll: number): Card | undefined {
   }
   if (
     (route(s.start) === 'ticket' || !s.start.previous?.includes('leave') || s.v.party >= 4) &&
+    !s.tour?.season.exit &&
     t >= 28 &&
     t <= 30 &&
     !done('leave') &&
@@ -259,10 +262,11 @@ export function scene3(s: Life, roll: number): Card | undefined {
       text:
         '林鹿拿到一间倒闭的' +
         shop +
-        '。欠条背面有你小时候练球的地址。接手得放弃本季门票战，可能错过争冠。' +
+        '。欠条背面有你小时候练球的地址。接手得放弃本季门票战，' +
+        (s.tour ? '本季将无法争冠。' : '可能错过争冠。') +
         (has(s, 'owner') ? '球馆股东可以免押金。' : '老板只收五万押金。'),
       left: [
-        '暂停一场，接手',
+        s.tour ? '暂别本季，接手' : '暂停一场，接手',
         { cash: has(s, 'owner') ? 0 : -5, role: -8, health: 12 },
         '你的名字从门票战划掉了。第一天没有顾客，只有路野来借一把椅子。',
       ],
@@ -457,7 +461,7 @@ export function forkLead(s: Life) {
   if (s.turn === 59 && route(s.start) === 'ticket')
     return (has(s, 'inside') !== has(s, 'counter') ? '攻筐' : '远投') + '能破解旧招。'
   if (debt(s)) return '干拔增强，突破被封。'
-  if (has(s, 'back') && s.turn === 35) return '复出首战。'
+  if (has(s, 'back') && s.turn === 35) return s.tour ? '' : '复出首战。'
   return ''
 }
 export function careerEnd(s: Life) {

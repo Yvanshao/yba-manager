@@ -1,7 +1,10 @@
 import { useMatchPhoto } from './FieldPhoto.tsx'
+import { clubProfile } from './clubs7.ts'
+import { home as homeUnit, summary } from './tour.ts'
+import { power, systems7, personal } from './rules7.ts'
 import { intervention, interventions, playbook } from './odds.ts'
 import { Bulletin, EraReport, LeagueBar, Meetings } from './EraReport.tsx'
-import { clubs, issues } from './seasons.ts'
+import { clubs } from './seasons.ts'
 import { nbaLife, guest, seasonIndex } from './nba.ts'
 import { Scene, Highlight, Gallery } from './Gallery.tsx'
 import { cue, playCue } from './cues.ts'
@@ -167,14 +170,14 @@ function Landing({
   const latest = book?.past[0]
   const active = book?.current ? restore(book.current) : null
   const [custom, toggle] = useState(false)
-  const teammate = issues[era]?.[0].stars.find(([index]) => index === club)?.[1]
+  const squad = clubs[era] && club >= 0 ? clubProfile(era, club, 0) : undefined
   const visual = active?.era ?? (era < 0 ? 2 : era)
   return (
     <div className="rbLanding">
       <div className="rbCover" data-era={visual}>
         <div className="rbPrint">
           <span>YBA　/　命运特刊</span>
-          <span>VOL. 06.1　✦　RE:BIRTH</span>
+          <span>VOL. 07　✦　RE:BIRTH</span>
         </div>
         <div className="rbCoverTitle">
           无限重生<span>∞</span>
@@ -204,9 +207,7 @@ function Landing({
                 第 {active.turn + 1} 幕　{active.card.title}
               </b>
               <p>{active.card.text}</p>
-              {active.start.story !== 3 && (
-                <small>原版人生按旧规则续玩。下一世将启用新剧情。</small>
-              )}
+              {!active.tour && <small>存档沿用旧赛制，下一世启用 Vol.07 淘汰与生涯规则。</small>}
             </div>
             <button className="rbMain" onClick={resume}>
               继续这一世 <ArrowRight />
@@ -239,7 +240,7 @@ function Landing({
               <p>随机进入三个 NBA 年代或 2048 原创未来联盟。</p>
             ) : (
               <small className="rbNBAHint">
-                {eras[era][2]}　/　五季六十幕 · 球星互动与赛果为虚构
+                {eras[era][2]}　/　动态生涯 · 球星互动与赛果为虚构
               </small>
             )}
             {latest && <small className="rbNBAHint">再活一世 · 新的开场与前世未见的故事优先</small>}
@@ -249,7 +250,14 @@ function Landing({
               )}
               {clubs[era] && club >= 0 && (
                 <small className="rbNBAHint">
-                  {teammate ? '揭幕战队友 · ' + teammate : '揭幕战将与当季球星交手'}
+                  {squad &&
+                    squad.goal +
+                      ' · ' +
+                      squad.coach +
+                      ' / ' +
+                      squad.scheme +
+                      ' · ' +
+                      squad.players.join('、')}
                 </small>
               )}
               <label>
@@ -326,6 +334,32 @@ function Reality({ s, show }: { s: Life; show: Show }) {
         {s.team}　/　{status(s)}
         {identity(s) && <span className="rbCareer">{identity(s)}</span>}
       </p>
+      {s.tour && (
+        <div className="rbTeamBrief">
+          <b>
+            第 {year(s) + 1} 季 · {summary(s)}
+          </b>
+          {homeUnit(s) && (
+            <small>
+              {homeUnit(s)!.coach} · {homeUnit(s)!.goal} / {homeUnit(s)!.scheme}
+            </small>
+          )}
+          {s.tour.deal && (
+            <small>
+              场外 ·{' '}
+              {
+                {
+                  iron: '失手代言',
+                  hearing: '联盟审查',
+                  school: '投篮学校',
+                  factory: '器材股东',
+                  closed: '已解约',
+                }[s.tour.deal]
+              }
+            </small>
+          )}
+        </div>
+      )}
       {(['skill', 'health', 'mind', 'fame', 'role'] as const).map((k) => (
         <div className="rbValue" key={k}>
           <span>{labels[k]}</span>
@@ -336,7 +370,10 @@ function Reality({ s, show }: { s: Life; show: Show }) {
         </div>
       ))}
       <div className="rbSplit">
-        资金 <b>{s.v.cash} 万</b>
+        资金{' '}
+        <b>
+          {s.v.cash} 万{s.tour && s.v.cash === 100 ? '（已满）' : ''}
+        </b>
       </div>
       <div className="rbSplit">
         关键战{' '}
@@ -368,7 +405,17 @@ function System({ s, draw }: { s: Life; draw: () => void }) {
           <b>
             {systems[s.system][2]}　{s.progress}/{goal(s)}
           </b>
-          <p>每完成一次记一点。每六幕额外记一点。完成任务得一张技能券和一点命运。</p>
+          <p>
+            {s.tour
+              ? systems7[s.system]
+              : '每完成一次记一点。每六幕额外记一点。完成任务得一张技能券和一点命运。'}
+          </p>
+          {s.tour && (
+            <small>
+              补投 ×{s.tour.rewind}　
+              {s.tour.bonus ? '复刻待用' : s.system === 1 ? '混沌 ' + s.tour.chaos + '/3' : ''}
+            </small>
+          )}
           <div>
             <i style={{ width: (100 * s.progress) / goal(s) + '%' }} />
           </div>
@@ -442,6 +489,27 @@ function Network({ s }: { s: Life }) {
     <>
       {s.plot && (
         <div className="rbMatches">
+          {s.tour && homeUnit(s) && (
+            <>
+              <h3>{s.team} · 队内关系</h3>
+              <p>
+                主教练 {homeUnit(s)!.coach}　/　{homeUnit(s)!.culture}。
+                {homeUnit(s)!.parallel ? '平行续写。' : ''}
+              </p>
+              {homeUnit(s)!.players.map((n) => (
+                <div key={n}>
+                  {n}　{(s.tour!.trust[n] ?? 0) < 0 ? '队内竞争' : '默契'} {s.tour!.trust[n] ?? 0}
+                </div>
+              ))}
+              {Object.keys(s.tour.trust)
+                .filter((n) => !homeUnit(s)!.players.includes(n))
+                .map((n) => (
+                  <small key={n}>
+                    昔日队友 · {n}　默契 {s.tour!.trust[n]}　
+                  </small>
+                ))}
+            </>
+          )}
           <h3>平行人生 · 关系与改写</h3>
           {Object.entries(s.plot.links).map(([n, k]) => (
             <div key={n}>
@@ -508,7 +576,7 @@ function Conclusion({ s }: { s: Life }) {
       <div className="rbPrint">
         YBA　/　人生档案{' '}
         <span>
-          {Number(eras[s.era][1])} — {Number(eras[s.era][1]) + 4}
+          {Number(eras[s.era][1])} — {Number(eras[s.era][1]) + year(s)}
         </span>
       </div>
       <Highlight s={s} />
@@ -542,14 +610,27 @@ function Conclusion({ s }: { s: Life }) {
                   : s.seen.includes('archive')
                     ? '第一季的尝试留在了对手的防守教材里。'
                     : ''}
-            {s.flags.includes('back') ? '你曾离开职业赛场一场，又带着第六把椅子的秘密归队。' : ''}
+            {s.flags.includes('back') ? '你曾暂别赛场，又带着第六把椅子的秘密归队。' : ''}
             {debt(s) ? '你把突破留给了系统。' : ''}
             {s.flags.includes('spent') ? '前世的掩护，替你挡下了这一世的追兵。' : ''}
           </>
         )}
+        {s.tour &&
+          '共 ' +
+            s.turn +
+            ' 幕，换队 ' +
+            s.tour.transfers +
+            ' 次，使用补投 ' +
+            s.tour.stolen +
+            ' 次，复刻 ' +
+            s.tour.copies +
+            ' 次。'}
         {s.plot?.future.filter((x) => !x.includes('夺冠')).join('。')}
         {s.plot?.future.some((x) => !x.includes('夺冠')) ? '。' : ''}
-        最后一年，你在{s.team}打完了最后一球。{s.log.at(-1)?.result}
+        {s.tour
+          ? '第' + (year(s) + 1) + '季 · ' + s.team + ' · ' + s.tour.end + '。'
+          : '最后一年，你在' + s.team + '打完了最后一球。'}
+        {s.log.at(-1)?.result}
       </p>
       <p>{s.skills.map((i) => talents[i][0]).join(' · ')}</p>
     </div>
@@ -624,11 +705,17 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
           {Number(eras[s.era][1]) + year(s)}　/　{eras[s.era][0]}时代
         </span>
         <span>
-          第 {s.turn + 1} / {length} 幕
+          {s.tour
+            ? '第 ' + (year(s) + 1) + ' 季 · ' + summary(s)
+            : '第 ' + (s.turn + 1) + ' / ' + length + ' 幕'}
         </span>
       </div>
       <div className="rbTrack">
-        <i style={{ width: (100 * s.turn) / length + '%' }} />
+        <i
+          style={{
+            width: (s.tour ? (100 * ((s.turn % 12) + 1)) / 12 : (100 * s.turn) / length) + '%',
+          }}
+        />
       </div>
       <LeagueBar s={s} open={() => show('league')} />
       <article
@@ -636,7 +723,7 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
         className={
           'rbCard' +
           (major(s) ? ' rbImportant' : '') +
-          (['interrupt', 'pact'].includes(s.card.id) ? ' rbFlash' : '')
+          (['interrupt', 'pact', 'turnstile7', 'hearing7'].includes(s.card.id) ? ' rbFlash' : '')
         }
         style={{ transform: 'translateX(' + delta + 'px) rotate(' + delta / 18 + 'deg)' }}
         onPointerDown={(e) => {
@@ -690,7 +777,8 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
           {nbaLife(s) && (
             <div className="rbHeadline">
               {s.team}　/　
-              {s.card.pitch ||
+              {s.tour ||
+              s.card.pitch ||
               s.card.settle ||
               s.card.id === 'recruit' ||
               s.card.id === 'nbaStar' ||
@@ -721,6 +809,19 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
           </button>
         ))}
       </div>
+      {(['power', 'copy', 'tandem'] as const).map((key) => {
+        const move = power(s, key)
+        return move ? (
+          <button className="rbSecret" key={key} onClick={() => act(key)}>
+            ✦ {move.choice[0]}
+          </button>
+        ) : null
+      })}
+      {!blocked(s, 'hangup') && (
+        <button className="rbSecret" onClick={() => show('input')}>
+          办理退役
+        </button>
+      )}
       {(['signature', 'legacy'] as const).map((k) => {
         const move = unlock(s, k)
         if (!move) return null
@@ -757,7 +858,8 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
             {extra.cost ? ' · ✦' + extra.cost : ''}
           </button>
         )}
-        {s.card.settle ||
+        {personal(s) ||
+        s.card.settle ||
         s.card.id === 'nbaStar' ||
         forkCard(s) ||
         (s.story && scripted(s.card.id)) ? (
@@ -766,7 +868,8 @@ function Hand({ s, act, show }: { s: Life; act: (a: Action) => void; show: Show 
           </button>
         ) : (
           <button onClick={() => show('input')}>
-            自由行动 <ChevronRight size={16} />
+            {s.tour && !blocked(s, 'visit') ? '自由行动 · 约球星' : '自由行动'}{' '}
+            <ChevronRight size={16} />
           </button>
         )}
       </div>
@@ -801,26 +904,33 @@ function FreeAction({ s, act }: { s: Life; act: (a: Action) => void }) {
     >
       <p>
         本地规则判定 · 未连接大模型。
-        {s.card.pitch
-          ? '本幕可输入「' +
-            interventions
-              .filter((k) => intervention(s, k))
-              .map(
-                (k) =>
-                  ({
-                    inspect: '调查',
-                    wait: '观望',
-                    bargain: '谈判',
-                    contact: '找熟人',
-                    resist: '拒绝系统',
-                  })[k],
-              )
-              .join('」「') +
-            '」。'
-          : s.card.id === 'game'
-            ? '可以试着指挥五外，消耗 1 点命运。'
-            : '试试约宿敌训练、请吉祥物试训、投资球馆、提议五外、假退役或休整。'}
+        {!blocked(s, 'hangup')
+          ? '输入「正式退役」确认，本世立即结束。返回可继续选队。'
+          : s.card.pitch
+            ? '本幕可输入「' +
+              interventions
+                .filter((k) => intervention(s, k))
+                .map(
+                  (k) =>
+                    ({
+                      inspect: '调查',
+                      wait: '观望',
+                      bargain: '谈判',
+                      contact: '找熟人',
+                      resist: '拒绝系统',
+                    })[k],
+                )
+                .join('」「') +
+              '」。'
+            : s.card.id === 'game'
+              ? '可以试着指挥五外，消耗 1 点命运。'
+              : '试试约宿敌训练、请吉祥物试训、投资球馆、提议五外、假退役或休整。'}
       </p>
+      {s.tour && !blocked(s, 'visit') && (
+        <button type="button" onClick={() => write('约球星')}>
+          约球星合练 · 1 命运点
+        </button>
+      )}
       <input
         className="rbEntry"
         autoFocus
@@ -898,7 +1008,8 @@ export function Rebirth() {
       next.ending ||
       (auto === 1 && major(next)) ||
       (auto === 2 &&
-        (next.card.id === 'contract' ||
+        (personal(next) ||
+          next.card.id === 'contract' ||
           next.card.id === 'nbaStar' ||
           next.card.pitch?.id === 'meteor' ||
           next.card.id === 'endmeteor' ||
@@ -969,7 +1080,7 @@ export function Rebirth() {
     view(null)
   }
   const start = (settings: Start) => {
-    save(birth({ ...settings, edition: 6, story: 3, ...(relic ? { relic } : {}) }))
+    save(birth({ ...settings, edition: 7, story: 3, ...(relic ? { relic } : {}) }))
     show('bind')
     window.scrollTo(0, 0)
   }
@@ -1125,8 +1236,8 @@ export function Rebirth() {
                 翻篇。在人生记录里翻看生涯相册，点选赛季可以跳到那一年的第一张画面。人物关系保留回声，人生记录里可查尚未完结的线索。需要当面答复的剧情只能选择卡上行动。
               </p>
               <p>
-                每世 5 季，每季 12
-                幕。左滑、右滑、方向键或点选行动。通常每四幕有一场关键球，暂别职业赛会错过一场，前两场至少赢一场才能打当季冠军战。第五季结束后生成个人档案。
+                新档每季 12 幕，生涯最多 8 季。常规赛缩编为揭幕战和 9 场模拟，至少 4
+                胜才有门票战。门票战、分区决赛、总决赛依次淘汰，输球直接进入休赛期。受伤休战时由队友代打常规赛。合同、年龄和健康决定能否续打，第六季起按第五季班底架空续写。旧档仍按原赛制重放。
               </p>
               <p>
                 每个系统有自己的任务。积累技能券抽取不重复的能力，用命运点干预剧情。自由行动使用本地规则，提出行动前可查看支持范围。
@@ -1212,6 +1323,7 @@ export function Rebirth() {
               )}
               <h2>{systems[s.system][0]}</h2>
               <p>「{systems[s.system][1]}」</p>
+              {s.tour && <p>{systems7[s.system]}</p>}
               <b>
                 {s.start.name} · {s.age} 岁 · {origins[s.origin]} · {s.team}
               </b>
@@ -1219,7 +1331,17 @@ export function Rebirth() {
                 {s.plot && s.era !== 3 && (
                   <>
                     <small>
-                      当季冠军教练 · {playbook(s).coach}　/　战术演绎 · {playbook(s).scheme}
+                      {homeUnit(s)
+                        ? '主帅 · ' +
+                          homeUnit(s)!.coach +
+                          ' / ' +
+                          homeUnit(s)!.scheme +
+                          ' · ' +
+                          homeUnit(s)!.goal
+                        : '当季冠军教练 · ' +
+                          playbook(s).coach +
+                          ' / 战术演绎 · ' +
+                          playbook(s).scheme}
                     </small>
                     <br />
                   </>

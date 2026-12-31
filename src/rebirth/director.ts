@@ -34,6 +34,14 @@ export function threads(s: Life, from?: number) {
   for (const t of s.plot?.active ?? [])
     if (from === undefined || t.from === from)
       list.push('第 ' + (t.from + 1) + ' 幕 · ' + t.idea.title + ' · 赛后回访')
+  if (s.tour && !s.ending) {
+    if (s.tour.wager)
+      list.push(
+        '下一战 · ' + (s.tour.wager === 'lead' ? '主攻成功才能保住首发' : '分球兑现队内约定'),
+      )
+    if (s.tour.deal === 'hearing') list.push('场外 · 联盟正在审查锅厂合同')
+    if (s.tour.booked) list.push('训练 · 已经预约队内合练')
+  }
   if (s.plot?.prospect === 'pending') list.push('球探手记 · 推荐信等待新秀登场')
   if (s.start.story === 3 && from === undefined && !s.ending) {
     if (route(s.start) === 'radio' && !s.seen.includes('lastCall'))
@@ -449,7 +457,7 @@ export function gameLead(s: Life) {
         ? mate + '敲了两下，和末班车上一个节奏。'
         : mate + '从看台发来暗号。'
   return (
-    (duel(s) ? club + '的' + foe + '迎上来。' : '') +
+    (!s.tour && duel(s) ? club + '的' + foe + '迎上来。' : '') +
     (isEcho(s) ? (has(s, 'sync') ? '视野同步，传球会被读到。' : '表盘已碎，传球有空隙。') : '') +
     (st.test && !st.proof
       ? st.test === 'cut'
@@ -656,6 +664,7 @@ export function prophecy(s: Life) {
   )
 }
 export function transition(s: Life) {
+  if (s.tour?.season.exit) return '休赛期 · ' + s.tour.season.exit
   if (s.card.settle) return '接第 ' + (s.card.settle.lead.from + 1) + ' 幕'
   if (s.card.id === 'interrupt') return '紧急插播'
   if (s.story?.returned === s.turn) return '回到被打断的现场'

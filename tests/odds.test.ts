@@ -114,7 +114,8 @@ test('new story links are replayable and solve before the final whistle, even ac
 })
 test('invalid revisions cannot rewrite a legacy save', () => {
   const s = record(life(4))
-  assert.throws(() => restore({ ...s, start: { ...s.start, edition: 7 as 6 } }))
+  assert.throws(() => restore({ ...s, start: { ...s.start, edition: 8 as 6 } }))
+  assert.ok(restore({ ...s, start: { ...s.start, edition: 7 } }).tour)
   assert.throws(() => restore({ ...s, start: { ...s.start, story: 2 } }))
   assert.equal(restore({ ...s, start: { ...s.start, edition: undefined } }).card.id, 'start')
 })

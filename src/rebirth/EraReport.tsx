@@ -1,3 +1,4 @@
+import { home, seasonNo } from './tour.ts'
 import { playbook } from './odds.ts'
 import { useState } from 'react'
 import type { Life } from './engine.ts'
@@ -51,11 +52,12 @@ export function Bulletin({
 export function LeagueBar({ s, open }: { s: Life; open: () => void }) {
   if (s.era === 3) return null
   const data = edition(s)
+  const later = !!s.tour && seasonNo(s) >= 5
   return (
     <button className="rbTicker" onClick={open}>
       <span>
-        <strong>NBA　{data.season}</strong>
-        {data.headline}
+        <strong>NBA　{later ? '第' + (seasonNo(s) + 1) + '季' : data.season}</strong>
+        {later ? '平行世界线 · 续写历史' : data.headline}
       </span>
       <b>联盟局势 ›</b>
     </button>
@@ -69,7 +71,7 @@ export function Meetings({ s }: { s: Life }) {
   return (
     <div className="rbMatches">
       <h3>球星交集　/　虚构剧情</h3>
-      {s.turn % 12 <= 3 && !s.ending && (
+      {s.turn % 12 <= 3 && !s.ending && !s.tour?.rehab && (
         <div>
           本季揭幕战 · {next.ally ? '队友' : '对手'}　{next.team} · {next.name}
         </div>
@@ -80,7 +82,9 @@ export function Meetings({ s }: { s: Life }) {
         return (
           <div key={l.turn}>
             <b>
-              {issues[s.era][Math.floor(l.turn / 12)].season}　{m.name} · {m.ally ? '队友' : '对手'}
+              {issues[s.era][Math.floor(l.turn / 12)]?.season ??
+                '平行第' + (1 + Math.floor(l.turn / 12)) + '季'}
+              　{m.name} · {m.ally ? '队友' : '对手'}
             </b>
             <div>
               {m.team}　{f.score[0] > f.score[1] ? '胜' : '负'} {f.score.join('∶')}（我方在前）
@@ -99,28 +103,39 @@ export function Meetings({ s }: { s: Life }) {
 }
 
 export function EraReport({ s }: { s: Life }) {
-  const now = seasonIndex(s)
+  const now = s.tour ? seasonNo(s) : seasonIndex(s)
   const [index, select] = useState(now)
   if (s.era === 3) return null
+  const club = home(s)
   const tactics = playbook({ ...s, turn: index * 12 })
   const games = s.log.filter((l) => Math.floor(l.turn / 12) === index && l.finish)
   return (
     <div className="rbChronicle">
       <div className="rbYears">
-        {issues[s.era].map((issue, i) => (
+        {Array.from({ length: Math.max(5, now + 1) }, (_, i) => (
           <button key={i} aria-pressed={i === index} onClick={() => select(i)}>
-            {Number(issue.season.slice(0, 4)) + 1}
+            {i < 5 ? Number(issues[s.era][i].season.slice(0, 4)) + 1 : '续' + (i - 4)}
             {i === now && <span>本季</span>}
           </button>
         ))}
       </div>
       <Bulletin era={s.era} season={index} full />
       <div className="rbMatches">
-        <div>
-          史实 · 总冠军教练　{tactics.coach}
-          <br />
-          游戏战术演绎 · {tactics.scheme}
-        </div>
+        {index < 5 ? (
+          <div>
+            史实 · 总冠军教练　{tactics.coach}
+            <br />
+            游戏战术演绎 · {tactics.scheme}
+          </div>
+        ) : (
+          <p>以下为续写赛季，沿用第五季班底。</p>
+        )}
+        {index === now && club && (
+          <p>
+            主帅 {club.coach}　/　{club.goal} · {club.scheme}　/　{club.players.join('、')}　
+            {club.parallel ? '平行续写' : ''}
+          </p>
+        )}
         <h3>你的赛季　/　平行人生</h3>
         {!nbaLife(s) && <small>这份旧档仍在原创联盟。下一世可选 NBA 主队并与球星互动。</small>}
         {index === now && !s.ending && (
@@ -128,6 +143,12 @@ export function EraReport({ s }: { s: Life }) {
             {s.team}　·　{nbaLife(s) && 'NPC 互动与赛果均为虚构'}
             {!nbaLife(s) && '原创球队'}
           </div>
+        )}
+        {s.tour?.history[index] && (
+          <p>
+            {s.tour.history[index].team}　/　常规赛 {s.tour.history[index].wins} 胜 ·{' '}
+            {s.tour.history[index].exit}
+          </p>
         )}
         {games.map((l) => {
           const f = l.finish!,
